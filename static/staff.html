@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Morgan - Staff Content Manager</title>
+  <link rel="stylesheet" href="/static/staff.css">
+</head>
+<!-- Staff content management screen (SR-F5, UR-F5, UR-F6). Owner: shared -->
+<body>
+  <header>
+    <div><strong>The Morgan</strong> &middot; Staff Content Manager</div>
+    <div id="who"></div>
+  </header>
+
+  <main>
+    <!-- Login -->
+    <section id="login-view" hidden>
+      <h1>Staff login</h1>
+      <form id="login-form" class="card narrow">
+        <label>Username <input name="username" autocomplete="username" required></label>
+        <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+        <p class="error" id="login-error" role="alert"></p>
+        <button type="submit">Log in</button>
+      </form>
+    </section>
+
+    <!-- List of items -->
+    <section id="list-view" hidden>
+      <div class="toolbar">
+        <h1>Exhibit items</h1>
+        <button id="btn-new" type="button">+ Add new item</button>
+      </div>
+      <p class="hint">Changes are saved to the central database and appear on every kiosk straight away.</p>
+      <p class="ok" id="list-message" role="status"></p>
+      <table>
+        <thead>
+          <tr><th>Title</th><th>Accession no.</th><th>Location</th><th>On display</th><th>Media</th><th></th></tr>
+        </thead>
+        <tbody id="item-rows"></tbody>
+      </table>
+    </section>
+
+    <!-- Add / edit form -->
+    <section id="edit-view" hidden>
+      <h1 id="edit-title">Edit item</h1>
+      <form id="item-form" class="card">
+        <div class="grid">
+          <label>Title * <input name="title" required maxlength="200"></label>
+          <label>Accession number * <input name="accession_number" required maxlength="50"></label>
+          <label>Creator / artist <input name="creator" maxlength="200"></label>
+          <label>Date <input name="date_made" maxlength="100"></label>
+          <label>Materials <input name="materials" maxlength="200"></label>
+          <label>Exhibition <input name="exhibition" maxlength="200"></label>
+          <label>Location on floor plan * <select name="area_id" required></select></label>
+          <label>Spot in the room <input name="spot" maxlength="200" placeholder="e.g. in the glass case by the window"></label>
+        </div>
+        <label>Description (curator-approved wording)
+          <textarea name="description" rows="5" maxlength="2000"></textarea></label>
+        <label class="check"><input type="checkbox" name="on_display"> On display (visitors can get directions)</label>
+        <label>Note when not on display <input name="status_note" maxlength="300" placeholder="e.g. On loan until next spring."></label>
+        <p class="error" id="form-error" role="alert"></p>
+        <div class="row">
+          <button type="submit">Save</button>
+          <button type="button" class="secondary" id="btn-cancel">Cancel</button>
+        </div>
+      </form>
+
+      <div id="media-section" class="card" hidden>
+        <h2>Pictures, audio, and video</h2>
+        <p class="hint">Copy the file into the <code>static/media</code> folder first, then add it here.
+          Tick "Permission" only when the museum has copyright or lender permission &mdash; otherwise kiosks will not show it.</p>
+        <ul id="media-list"></ul>
+        <form id="media-form" class="row wrap">
+          <select name="kind" aria-label="Type">
+            <option value="image">Image (JPG/PNG/SVG)</option>
+            <option value="audio">Audio (MP3)</option>
+            <option value="video">Video (MP4)</option>
+          </select>
+          <input name="file" placeholder="file name, e.g. bible.jpg" aria-label="File name" required>
+          <input name="caption" placeholder="caption" aria-label="Caption">
+          <label class="check"><input type="checkbox" name="permission"> Permission</label>
+          <button type="submit">Add media</button>
+        </form>
+        <p class="error" id="media-error" role="alert"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/staff.js"></script>
+</body>
+</html>

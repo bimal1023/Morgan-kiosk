@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The Morgan - Visitor Guide</title>
+  <link rel="stylesheet" href="/static/kiosk.css">
+</head>
+<!-- Kiosk screen (first tier). Owner: Bimal -->
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-name">The Morgan</span>
+      <span class="brand-sub" data-i18n="title">Visitor Guide</span>
+    </div>
+    <div class="here" id="here" aria-live="polite"></div>
+    <div class="controls">
+      <button class="ctl" id="btn-lang" type="button" aria-label="Español / English">Español</button>
+      <button class="ctl" id="btn-text" type="button" aria-pressed="false" data-i18n="largeText">Larger text</button>
+      <button class="ctl" id="btn-contrast" type="button" aria-pressed="false" data-i18n="contrast">High contrast</button>
+      <button class="ctl ctl-strong" id="btn-home" type="button" data-i18n="startOver">Start over</button>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1" aria-live="polite"></main>
+
+  <script src="/static/kiosk.js"></script>
+</body>
+</html>

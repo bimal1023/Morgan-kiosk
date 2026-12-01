@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+data/museum.db
+.DS_Store
