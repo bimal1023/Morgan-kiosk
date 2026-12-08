@@ -1,18 +1,9 @@
-/*
- * Kiosk screen logic (first tier). Owner: Bimal (directions screen: Deewash)
- *
- * The kiosk only shows things; all the work is done by the server:
- *   searchItem(name)    -> GET /api/search?q=name
- *   getDirections(item) -> GET /api/directions?kiosk=..&item=..
- *   touch floor plan    -> GET /api/areas/<id>/items
- *
- * Each kiosk is opened with its own id, e.g.  http://server:8000/?kiosk=KIOSK_2
- */
+// Kiosk screen. Open with ?kiosk=KIOSK_1 (or KIOSK_2, KIOSK_3).
 "use strict";
 
-const IDLE_SECONDS = 60;               // SR-F6: return to the home screen after 60 s
+const IDLE_SECONDS = 60;
+const WARN_SECONDS = 10;  // countdown shown before the kiosk starts over
 
-// ---------- languages (UR-NF3) ----------
 const STRINGS = {
   en: {
     title: "Visitor Guide", youAreHere: "You are here:", homeHeading: "What would you like to find?",
@@ -33,6 +24,12 @@ const STRINGS = {
     noResults: "We could not find anything for “{q}”. Try a different word, or explore the floor plan.",
     noImage: "No picture is available for this object.", contentNote: "",
     usesStairs: "This route uses stairs.", delete: "Delete",
+    objectsFound: "{n} objects", oneObject: "1 object", suggestions: "Suggestions",
+    stillThere: "Are you still there?", idleBody: "This screen will start over in {n} seconds.",
+    keepBrowsing: "Keep browsing", legend: "Key", legendGallery: "Gallery", legendRoom: "Historic room",
+    legendLandmark: "Hall or entrance", legendService: "Shop, café, restrooms", legendGarden: "Garden",
+    legendRoute: "Your route", legendHere: "You are here", allSteps: "All steps", oneStep: "One at a time",
+    stepOf: "Step {n} of {total}", next: "Next", previous: "Previous",
   },
   es: {
     title: "Guía para visitantes", youAreHere: "Usted está aquí:",
@@ -56,6 +53,12 @@ const STRINGS = {
     noImage: "No hay imagen disponible para este objeto.",
     contentNote: "Las descripciones y las indicaciones se muestran en inglés.",
     usesStairs: "Esta ruta usa escaleras.", delete: "Borrar",
+    objectsFound: "{n} objetos", oneObject: "1 objeto", suggestions: "Sugerencias",
+    stillThere: "¿Sigue ahí?", idleBody: "Esta pantalla volverá al inicio en {n} segundos.",
+    keepBrowsing: "Seguir explorando", legend: "Leyenda", legendGallery: "Galería", legendRoom: "Sala histórica",
+    legendLandmark: "Vestíbulo o entrada", legendService: "Tienda, café, baños", legendGarden: "Jardín",
+    legendRoute: "Su ruta", legendHere: "Usted está aquí", allSteps: "Todos los pasos", oneStep: "Paso a paso",
+    stepOf: "Paso {n} de {total}", next: "Siguiente", previous: "Anterior",
   },
 };
 const FLOOR_LABELS = {
@@ -70,14 +73,14 @@ const state = {
   kiosk: null,
   lang: "en",
   accessible: false,
-  history: [],          // previous screens, for the Back button
-  current: null,        // {name, args}
-  renderId: 0,          // stops an old, slow request from drawing over a newer screen
+  history: [],
+  current: null,
+  renderId: 0,  // lets a slow, outdated request know not to draw over a newer screen
   query: "",
+  stepMode: false,
 };
 const main = document.getElementById("main");
 
-// ---------- small helpers ----------
 function t(key, vars) {
   let text = STRINGS[state.lang][key];
   if (text === undefined) text = STRINGS.en[key] || key;
@@ -85,7 +88,7 @@ function t(key, vars) {
   return text;
 }
 
-/* Build an HTML element safely (text is never treated as HTML). */
+// Text children are always text nodes, never parsed as HTML.
 function el(tag, attrs, ...children) {
   const node = document.createElement(tag);
   setAttrs(node, attrs);
@@ -125,7 +128,6 @@ function floorLabel(floor) {
   return FLOOR_LABELS[state.lang][floor] || FLOOR_LABELS.en[floor] || "";
 }
 
-// ---------- navigation ----------
 function go(name, args, remember = true) {
   stopSpeaking();
   if (remember && state.current) state.history.push(state.current);
@@ -142,7 +144,9 @@ function startOver(resetSettings) {
   state.history = [];
   state.query = "";
   state.accessible = false;
-  if (resetSettings) {             // a new visitor gets the default screen
+  state.stepMode = false;
+  hideIdleWarning();
+  if (resetSettings) {
     setLanguage("en");
     setLargeText(false);
     setContrast(false);
@@ -167,17 +171,19 @@ function render() {
 }
 function stillCurrent(id) { return id === state.renderId; }
 function showLoading() { main.replaceChildren(el("p", { class: "loading", text: t("loading") })); }
+// Like main.replaceChildren, but skips null children instead of printing "null".
+function setScreen(...children) { main.replaceChildren(); appendAll(main, children); }
 function backButton() {
   return el("button", { class: "btn secondary back", type: "button", onclick: goBack }, "← " + t("back"));
 }
 
-// ---------- home screen ----------
 function renderHome() {
   const input = el("input", {
     type: "search", id: "search-input", value: state.query, placeholder: t("searchPlaceholder"),
     "aria-label": t("search"), autocomplete: "off", autocorrect: "off", spellcheck: "false",
-    oninput: (e) => { state.query = e.target.value; },
+    oninput: (e) => { state.query = e.target.value; updateSuggestions(suggest, input.value); },
   });
+  const suggest = el("div", { class: "suggest", "aria-live": "polite" });
   const form = el("form", {
     class: "search-box", role: "search",
     onsubmit: (e) => { e.preventDefault(); runSearch(input.value); },
@@ -187,7 +193,8 @@ function renderHome() {
     el("h1", { text: t("homeHeading") }),
     el("p", { class: "small", text: t("homeSub") }),
     form,
-    onScreenKeyboard(input),
+    suggest,
+    onScreenKeyboard(input, () => updateSuggestions(suggest, input.value)),
     el("div", { class: "home-grid" },
       el("button", { class: "tile", type: "button", onclick: () => go("plan", {}) },
         el("strong", { text: t("explore") }), el("span", { text: t("exploreSub") })),
@@ -198,6 +205,43 @@ function renderHome() {
     el("div", { class: "chips" },
       POPULAR.map((q) => el("button", { class: "chip", type: "button", onclick: () => runSearch(q) }, q))),
   );
+  if (state.query) updateSuggestions(suggest, state.query);
+}
+
+// Up to four live matches under the search box, after two letters.
+let suggestTimer = null;
+let suggestSeq = 0;
+function updateSuggestions(box, value) {
+  clearTimeout(suggestTimer);
+  const q = value.trim();
+  const seq = ++suggestSeq;
+  if (q.length < 2) { box.replaceChildren(); return; }
+  suggestTimer = setTimeout(async () => {
+    try {
+      const data = await api("/api/search?q=" + encodeURIComponent(q));
+      if (seq !== suggestSeq || !box.isConnected) return;
+      const top = data.results.slice(0, 4);
+      box.replaceChildren(...(top.length ? [
+        el("span", { class: "suggest-label", text: t("suggestions") }),
+        ...top.map((item) => el("button", { class: "suggestion", type: "button",
+          onclick: () => go("item", { id: item.id }) },
+          el("span", {}, markMatches(item.title, q)),
+          el("span", { class: "suggest-meta", text: item.on_display ? item.area_name : t("notOnDisplay") }))),
+      ] : []));
+    } catch (err) {
+      if (seq === suggestSeq) box.replaceChildren();
+    }
+  }, 220);
+}
+
+// Wraps the searched words in <mark>. Returns text and nodes, never HTML strings.
+function markMatches(text, query) {
+  if (!text) return text;
+  const words = (query || "").toLowerCase().split(/\s+/).filter((w) => w.length > 1)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  if (!words.length) return text;
+  const parts = text.split(new RegExp("(" + words.join("|") + ")", "ig"));
+  return parts.map((part, i) => (i % 2 ? el("mark", { text: part }) : part));
 }
 
 function runSearch(query) {
@@ -207,12 +251,12 @@ function runSearch(query) {
   go("results", { q: query });
 }
 
-/* Touch keyboard, because kiosks have no physical keyboard. */
-function onScreenKeyboard(input) {
+function onScreenKeyboard(input, onChange) {
   const rows = ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"];
   const type = (text) => {
     input.value += text;
     state.query = input.value;
+    onChange();
   };
   const keyboard = el("div", { class: "keyboard", "aria-hidden": "true" });
   rows.forEach((row, index) => {
@@ -223,7 +267,7 @@ function onScreenKeyboard(input) {
     }
     if (index === 2) {
       line.append(el("button", { class: "key", type: "button", tabindex: "-1", "aria-label": t("delete"),
-        onclick: () => { input.value = input.value.slice(0, -1); state.query = input.value; } }, "⌫"));
+        onclick: () => { input.value = input.value.slice(0, -1); state.query = input.value; onChange(); } }, "⌫"));
     }
     keyboard.append(line);
   });
@@ -234,7 +278,6 @@ function onScreenKeyboard(input) {
   return keyboard;
 }
 
-// ---------- search results ----------
 async function renderResults(args, id) {
   showLoading();
   const data = await api("/api/search?q=" + encodeURIComponent(args.q));
@@ -247,27 +290,28 @@ async function renderResults(args, id) {
         el("button", { class: "btn", type: "button", onclick: () => go("plan", {}) }, t("explore"))));
     return;
   }
+  const n = data.results.length;
   main.replaceChildren(backButton(), heading,
-    el("ul", { class: "results" }, data.results.map((item) => el("li", {}, resultCard(item)))));
+    el("p", { class: "count", text: n === 1 ? t("oneObject") : t("objectsFound", { n }) }),
+    el("ul", { class: "results" }, data.results.map((item) => el("li", {}, resultCard(item, data.query)))));
 }
 
-function resultCard(item) {
+function resultCard(item, query) {
   return el("button", { class: "result", type: "button", onclick: () => go("item", { id: item.id }) },
     item.thumbnail ? el("img", { class: "thumb", src: item.thumbnail, alt: "" }) : el("span", { class: "thumb" }),
     el("span", {},
-      el("span", { class: "title", text: item.title }),
-      el("span", { class: "meta", text: [item.creator, item.date_made].filter(Boolean).join(", ") }),
+      el("span", { class: "title" }, markMatches(item.title, query)),
+      el("span", { class: "meta" }, markMatches([item.creator, item.date_made].filter(Boolean).join(", "), query)),
       item.on_display
         ? el("span", { class: "meta", text: item.area_name + " · " + floorLabel(floorOf(item)) })
         : el("span", { class: "badge", text: t("notOnDisplay") })));
 }
+// The server sends English floor names; map back to the number so they can be translated.
 function floorOf(item) {
-  // floor_name from the server is English; map it back to the floor number for translation.
   for (const [num, name] of Object.entries(FLOOR_LABELS.en)) if (name === item.floor_name) return num;
   return "";
 }
 
-// ---------- item details (UR-F3) ----------
 async function renderItem(args, id) {
   showLoading();
   const item = await api("/api/items/" + args.id);
@@ -306,7 +350,6 @@ async function renderItem(args, id) {
                      onclick: () => go("directions", { item: item.id, name: item.title }) }, t("showWay") + " →"),
       listenBtn);
   } else {
-    // DR-F2: no directions for items that are not on display.
     whereBox = el("div", { class: "notice" }, el("strong", { text: t("notOnDisplay") }), el("br"), item.status_note);
     actions = el("div", { class: "row" }, listenBtn);
   }
@@ -322,7 +365,6 @@ async function renderItem(args, id) {
         actions)));
 }
 
-// ---------- directions (UR-F4)  Owner: Deewash ----------
 async function renderDirections(args, id) {
   showLoading();
   const query = new URLSearchParams({ kiosk: state.kioskId, accessible: state.accessible ? "1" : "0" });
@@ -337,35 +379,62 @@ async function renderDirections(args, id) {
   }, el("span", { class: "box" }), t("stepFree"));
 
   if (!result.ok) {
-    main.replaceChildren(backButton(),
+    setScreen(backButton(),
       el("h2", { text: t("directionsTo") + " " + args.name }),
       el("p", { class: "notice", text: result.message }),
       result.reason === "no_route" ? toggle : null);
     return;
   }
 
-  const steps = el("ol", { class: "steps" }, result.steps.map((step, i) =>
-    el("li", { class: i === result.steps.length - 1 ? "arrive" : null, text: step })));
   const spoken = result.steps.map((s, i) => "Step " + (i + 1) + ". " + s).join(" ");
+  const stepsArea = el("div", {});
+  const modeButtons = [[false, t("allSteps")], [true, t("oneStep")]].map(([mode, label]) =>
+    el("button", { class: "seg-btn", type: "button", "aria-pressed": String(state.stepMode === mode),
+      onclick: () => {
+        state.stepMode = mode;
+        modeButtons.forEach((b, i) => b.setAttribute("aria-pressed", String((i === 1) === mode)));
+        drawSteps(stepsArea, result.steps, 0);
+      } }, label));
+  drawSteps(stepsArea, result.steps, 0);
 
-  main.replaceChildren(backButton(),
-    el("h2", { text: t("directionsTo") + " " + result.to }),
+  setScreen(backButton(),
+    el("h2", { text: t("directionsTo") + " " + (args.name || result.to) }),
     el("p", { class: "small" },
       t("minutes", { n: result.minutes }) + " · " + floorLabel(floorFromName(result.to_floor)) +
       (result.uses_stairs ? " · " + t("usesStairs") : "")),
-    el("div", { class: "row" }, toggle, speakButton(t("readAloud"), spoken, "btn secondary")),
-    steps,
+    el("div", { class: "row" }, toggle, speakButton(t("readAloud"), spoken, "btn secondary"),
+      el("div", { class: "seg", role: "group" }, modeButtons)),
+    stepsArea,
     t("contentNote") ? el("p", { class: "small", text: t("contentNote") }) : null,
     el("button", { class: "btn secondary", type: "button",
       onclick: () => go("plan", { highlight: result.area_ids, select: result.area_ids[result.area_ids.length - 1] }) },
       t("seeOnPlan")));
 }
+// Full list, or one large step with Previous / Next.
+function drawSteps(area, steps, index) {
+  const last = steps.length - 1;
+  if (!state.stepMode) {
+    area.replaceChildren(el("ol", { class: "steps" }, steps.map((step, i) =>
+      el("li", { class: i === last ? "arrive" : null, text: step }))));
+    return;
+  }
+  area.replaceChildren(el("div", { class: "stepper" + (index === last ? " arrive" : "") },
+    el("p", { class: "step-count", text: t("stepOf", { n: index + 1, total: steps.length }) }),
+    el("div", { class: "step-dots", "aria-hidden": "true" },
+      steps.map((_, i) => el("span", { class: i <= index ? "on" : null }))),
+    el("p", { class: "step-text", text: steps[index] }),
+    el("div", { class: "row" },
+      el("button", { class: "btn secondary", type: "button", disabled: index === 0,
+        onclick: () => drawSteps(area, steps, index - 1) }, "← " + t("previous")),
+      el("button", { class: "btn", type: "button", disabled: index === last,
+        onclick: () => drawSteps(area, steps, index + 1) }, t("next") + " →"))));
+}
+
 function floorFromName(name) {
   for (const [num, label] of Object.entries(FLOOR_LABELS.en)) if (label === name) return num;
   return "";
 }
 
-// ---------- floor plan (UR-F2) ----------
 async function renderPlan(args, id) {
   showLoading();
   const data = await api("/api/areas");
@@ -388,14 +457,23 @@ async function renderPlan(args, id) {
   const svg = drawPlan(areas.filter((a) => a.floor === floor), kioskArea, highlight, selected,
                        (areaId) => go("plan", { floor, highlight, select: areaId }, false));
 
+  const scroller = el("div", { class: "plan-scroll" }, svg);
   main.replaceChildren(backButton(), el("h2", { text: t("floorPlan") }), tabs,
-    el("div", { class: "plan-wrap" }, svg, panel));
+    el("div", { class: "plan-wrap" }, el("div", {}, scroller, planLegend(highlight.length > 0)), panel));
+  centerPlanOn(scroller, selectedArea && selectedArea.floor === floor ? selectedArea
+    : areas.find((a) => a.id === kioskArea && a.floor === floor));
 
   if (selected && selectedArea && selectedArea.floor === floor) {
     const info = await api("/api/areas/" + selected + "/items");
     if (!stillCurrent(id)) return;
     fillAreaPanel(panel, info);
   }
+}
+
+// On narrow screens the plan scrolls sideways; start with the chosen room in view.
+function centerPlanOn(scroller, area) {
+  if (!area || scroller.scrollWidth <= scroller.clientWidth) return;
+  scroller.scrollLeft = (area.x + area.w / 2) / 640 * scroller.scrollWidth - scroller.clientWidth / 2;
 }
 
 function drawPlan(areas, kioskArea, highlight, selected, onPick) {
@@ -431,12 +509,25 @@ function drawPlan(areas, kioskArea, highlight, selected, onPick) {
 
     if (area.id === kioskArea) {
       svg.append(svgEl("g", { class: "you-are-here", "aria-hidden": "true" },
-        // Drawn just ABOVE the room box so it never covers the room's name.
+        // Drawn above the box so it never covers the room name.
         svgEl("circle", { cx: area.x + 8, cy: area.y - 10, r: 7 }),
         svgEl("text", { x: area.x + 19, y: area.y - 6 }, state.lang === "es" ? "Usted está aquí" : "You are here")));
     }
   }
   return svg;
+}
+
+function planLegend(showRoute) {
+  const entry = (cls, key) => el("li", {}, el("span", { class: "swatch " + cls }), t(key));
+  return el("ul", { class: "legend", "aria-label": t("legend") },
+    entry("you", "legendHere"),
+    showRoute ? entry("route", "legendRoute") : null,
+    entry("kind-gallery", "legendGallery"),
+    entry("kind-room", "legendRoom"),
+    entry("kind-landmark", "legendLandmark"),
+    entry("kind-service", "legendService"),
+    entry("kind-garden", "legendGarden"),
+    entry("closed", "closed"));
 }
 
 function wrapLabel(text, width) {
@@ -470,7 +561,6 @@ function fillAreaPanel(panel, info) {
   }
 }
 
-// ---------- read aloud (UR-NF2) ----------
 let speakingButton = null;
 function speakButton(label, text, className) {
   const button = el("button", { class: className, type: "button" }, "♪ " + label);
@@ -479,7 +569,7 @@ function speakButton(label, text, className) {
     if (speakingButton === button) { stopSpeaking(); return; }
     stopSpeaking();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-US";          // content is curator-approved English (DR-NF4)
+    utterance.lang = "en-US";  // descriptions are English-only
     utterance.rate = 0.9;
     utterance.onend = () => { if (speakingButton === button) stopSpeaking(); };
     speakingButton = button;
@@ -498,7 +588,6 @@ function stopSpeaking() {
   document.querySelectorAll("audio, video").forEach((m) => m.pause());
 }
 
-// ---------- settings in the top bar ----------
 function setLanguage(lang) {
   state.lang = lang;
   document.documentElement.lang = lang;
@@ -530,17 +619,47 @@ document.getElementById("btn-contrast").addEventListener("click", () =>
   setContrast(!document.documentElement.classList.contains("contrast")));
 document.getElementById("btn-home").addEventListener("click", () => startOver(false));
 
-// ---------- idle timer (SR-F6) ----------
 let idleTimer = null;
+let idleCountdown = null;
+let idleOverlay = null;
+function isFreshHome() {
+  const root = document.documentElement.classList;
+  return state.current && state.current.name === "home" && !state.history.length && !state.query &&
+    state.lang === "en" && !root.contains("large") && !root.contains("contrast");
+}
 function resetIdleTimer() {
   clearTimeout(idleTimer);
-  // Clear the last visitor's search and settings so the next visitor starts fresh.
-  idleTimer = setTimeout(() => startOver(true), IDLE_SECONDS * 1000);
+  hideIdleWarning();
+  idleTimer = setTimeout(() => {
+    if (isFreshHome()) { resetIdleTimer(); return; }
+    showIdleWarning();
+  }, (IDLE_SECONDS - WARN_SECONDS) * 1000);
+}
+function showIdleWarning() {
+  let left = WARN_SECONDS;
+  const body = el("p", { text: t("idleBody", { n: left }) });
+  const keep = el("button", { class: "btn", type: "button", onclick: resetIdleTimer }, t("keepBrowsing"));
+  idleOverlay = el("div", { class: "idle-overlay" },
+    el("div", { class: "idle-card", role: "alertdialog", "aria-modal": "true", "aria-labelledby": "idle-title" },
+      el("h2", { id: "idle-title", text: t("stillThere") }),
+      el("p", { class: "idle-num", "aria-hidden": "true", text: String(left) }),
+      body, keep));
+  document.body.append(idleOverlay);
+  keep.focus();
+  idleCountdown = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { startOver(true); resetIdleTimer(); return; }
+    idleOverlay.querySelector(".idle-num").textContent = String(left);
+    body.textContent = t("idleBody", { n: left });
+  }, 1000);
+}
+function hideIdleWarning() {
+  clearInterval(idleCountdown);
+  if (idleOverlay) { idleOverlay.remove(); idleOverlay = null; }
 }
 ["pointerdown", "keydown", "input", "touchstart"].forEach((name) =>
   document.addEventListener(name, resetIdleTimer, { passive: true }));
 
-// ---------- start ----------
 async function init() {
   try {
     const data = await api("/api/kiosks");

@@ -4,9 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>The Morgan - Staff Content Manager</title>
-  <link rel="stylesheet" href="/static/staff.css">
+  <link rel="stylesheet" href="/static/css/staff.css">
 </head>
-<!-- Staff content management screen (SR-F5, UR-F5, UR-F6). Owner: shared -->
 <body>
   <header>
     <div><strong>The Morgan</strong> &middot; Staff Content Manager</div>
@@ -14,7 +13,6 @@
   </header>
 
   <main>
-    <!-- Login -->
     <section id="login-view" hidden>
       <h1>Staff login</h1>
       <form id="login-form" class="card narrow">
@@ -25,7 +23,6 @@
       </form>
     </section>
 
-    <!-- List of items -->
     <section id="list-view" hidden>
       <div class="toolbar">
         <h1>Exhibit items</h1>
@@ -41,7 +38,6 @@
       </table>
     </section>
 
-    <!-- Add / edit form -->
     <section id="edit-view" hidden>
       <h1 id="edit-title">Edit item</h1>
       <form id="item-form" class="card">
@@ -68,7 +64,7 @@
 
       <div id="media-section" class="card" hidden>
         <h2>Pictures, audio, and video</h2>
-        <p class="hint">Copy the file into the <code>static/media</code> folder first, then add it here.
+        <p class="hint">Copy the file into the <code>frontend/media</code> folder first, then add it here.
           Tick "Permission" only when the museum has copyright or lender permission &mdash; otherwise kiosks will not show it.</p>
         <ul id="media-list"></ul>
         <form id="media-form" class="row wrap">
@@ -87,6 +83,6 @@
     </section>
   </main>
 
-  <script src="/static/staff.js"></script>
+  <script src="/static/js/staff.js"></script>
 </body>
 </html>

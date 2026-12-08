@@ -9,13 +9,13 @@ algorithms. Each one is linked to the requirements in our formal specification
 
 | # | Algorithm | Requirement(s) | Owner | Code |
 |---|-----------|----------------|-------|------|
-| A1 | Search for an item | UR-F1, SR-F1 | Bimal | `museum/search.py` |
-| A2 | Show items in a floor-plan area | UR-F2 | Bimal | `museum/search.py` |
-| A3 | Check opening hours | DR-F5 | Deewash | `museum/hours.py` |
-| A4 | Find the shortest route (Dijkstra) | SR-F3, UR-NF2 | Deewash | `museum/directions.py` |
-| A5 | Give landmark directions | UR-F4, DR-F2, DR-F3 | Deewash | `museum/directions.py` |
-| A6 | Staff update an item | UR-F5, UR-F6, SR-F5, SR-NF4 | Shared | `museum/server.py`, `museum/database.py` |
-| A7 | Idle reset of the kiosk | SR-F6 | Bimal | `static/kiosk.js` |
+| A1 | Search for an item | UR-F1, SR-F1 | Bimal | `backend/museum/search.py` |
+| A2 | Show items in a floor-plan area | UR-F2 | Bimal | `backend/museum/search.py` |
+| A3 | Check opening hours | DR-F5 | Deewash | `backend/museum/hours.py` |
+| A4 | Find the shortest route (Dijkstra) | SR-F3, UR-NF2 | Deewash | `backend/museum/directions.py` |
+| A5 | Give landmark directions | UR-F4, DR-F2, DR-F3 | Deewash | `backend/museum/directions.py` |
+| A6 | Staff update an item | UR-F5, UR-F6, SR-F5, SR-NF4 | Shared | `backend/museum/server.py`, `backend/museum/database.py` |
+| A7 | Idle reset of the kiosk | SR-F6 | Bimal | `frontend/js/kiosk.js` |
 
 ---
 

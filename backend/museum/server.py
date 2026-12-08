@@ -1,19 +1,4 @@
-"""
-Application layer (second tier): the "Museum System" in our sequence diagram.
-
-Owner: shared (Bimal: search/area routes, Deewash: directions routes)
-
-Kiosk screens (first tier, in a web browser) send requests here; this code
-asks the database (third tier) and sends back JSON.
-
-    Kiosk Screen                    Museum System (this file)       Database
-    searchItem(name)   GET /api/search?q=...       -> search.py    -> items
-    getDirections(item) GET /api/directions?...    -> directions.py -> areas, paths
-    tap floor plan     GET /api/areas/<id>/items   -> search.py    -> items
-    staff saves change POST/PUT/DELETE /api/staff/...               -> items, media
-
-Uses only the Python standard library (no Flask needed).
-"""
+"""HTTP server and JSON API for the kiosk and staff screens."""
 
 import json
 import mimetypes
@@ -30,10 +15,10 @@ from . import auth, directions, hours, search
 from .database import Database
 from .seed_data import FLOOR_NAMES
 
-BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-STATIC_DIR = os.path.join(BASE_DIR, "static")
-MEDIA_DIR = os.path.join(STATIC_DIR, "media")
-DEFAULT_DB_PATH = os.path.join(BASE_DIR, "data", "museum.db")
+BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FRONTEND_DIR = os.path.join(os.path.dirname(BACKEND_DIR), "frontend")
+MEDIA_DIR = os.path.join(FRONTEND_DIR, "media")
+DEFAULT_DB_PATH = os.path.join(BACKEND_DIR, "data", "museum.db")
 MAX_BODY_BYTES = 1_000_000
 COOKIE_NAME = "staff_session"
 
@@ -48,10 +33,10 @@ class ApiError(Exception):
 class Request:
     def __init__(self, method, params, query, body, token):
         self.method = method
-        self.params = params      # values taken from the URL path, e.g. item id
-        self.query = query        # ?q=... values
-        self.body = body          # JSON sent by the browser
-        self.token = token        # staff session cookie
+        self.params = params
+        self.query = query
+        self.body = body
+        self.token = token
         self.username = None
 
     def arg(self, name, default=""):
@@ -60,14 +45,12 @@ class Request:
 
 
 class MuseumApp:
-    """All the API logic. Kept separate from HTTP details so it is easy to test."""
-
     def __init__(self, db, clock=datetime.now):
         self.db = db
         self.sessions = auth.SessionStore()
-        self.clock = clock          # tests can replace this to pretend it is Friday, etc.
+        self.clock = clock
+        # (method, pattern, handler, staff_only)
         self.routes = [
-            # method, URL pattern, function, staff only?
             ("GET", r"/api/kiosks", self.api_kiosks, False),
             ("GET", r"/api/areas", self.api_areas, False),
             ("GET", r"/api/areas/(?P<area_id>[A-Z0-9_]+)/items", self.api_area_items, False),
@@ -85,9 +68,7 @@ class MuseumApp:
             ("DELETE", r"/api/staff/media/(?P<media_id>\d+)", self.api_delete_media, True),
         ]
 
-    # ---------- helpers ----------
     def handle(self, method, path, query, body, token):
-        """Find the matching route and run it. Returns (status, payload, headers)."""
         path_matched = False
         for route_method, pattern, func, staff_only in self.routes:
             match = re.fullmatch(pattern, path)
@@ -107,7 +88,6 @@ class MuseumApp:
         raise ApiError(404, "Not found.")
 
     def public_item(self, item, areas_by_id=None):
-        """The fields a visitor may see (no internal notes)."""
         area = (areas_by_id or {}).get(item["area_id"]) or self.db.get_area(item["area_id"])
         media = self.db.get_media(item["id"], only_permitted=True)
         images = [m for m in media if m["kind"] == "image"]
@@ -135,7 +115,6 @@ class MuseumApp:
             raise ApiError(404, "Item not found.")
         return item
 
-    # ---------- visitor API ----------
     def api_kiosks(self, req):
         return 200, {"kiosks": self.db.get_kiosks()}
 
@@ -200,7 +179,6 @@ class MuseumApp:
             now=self.clock(), accessible=accessible, item=item)
         return 200, result
 
-    # ---------- staff API ----------
     def api_login(self, req):
         username = str(req.body.get("username", "")).strip()
         password = str(req.body.get("password", ""))
@@ -256,7 +234,7 @@ class MuseumApp:
         if errors:
             raise ApiError(400, " ".join(errors))
         if not os.path.isfile(os.path.join(MEDIA_DIR, clean["file"])):
-            raise ApiError(400, "File %s was not found in the static/media folder." % clean["file"])
+            raise ApiError(400, "File %s was not found in the frontend/media folder." % clean["file"])
         media_id = self.db.add_media(item["id"], clean)
         return 201, {"id": media_id}
 
@@ -286,7 +264,6 @@ def make_handler(app, quiet=False):
         def do_DELETE(self):
             self.dispatch("DELETE")
 
-        # ----- plumbing -----
         def dispatch(self, method):
             url = urlparse(self.path)
             if url.path.startswith("/api/"):
@@ -349,9 +326,9 @@ def make_handler(app, quiet=False):
                 path = "/static/staff.html"
             if not path.startswith("/static/"):
                 return self.send_json(404, {"error": "Not found."})
-            # Block "../" tricks: the final file must be inside the static folder.
-            full = os.path.realpath(os.path.join(STATIC_DIR, path[len("/static/"):]))
-            if not full.startswith(os.path.realpath(STATIC_DIR) + os.sep) or not os.path.isfile(full):
+            # Block "../" tricks: the resolved file must stay inside frontend/.
+            full = os.path.realpath(os.path.join(FRONTEND_DIR, path[len("/static/"):]))
+            if not full.startswith(os.path.realpath(FRONTEND_DIR) + os.sep) or not os.path.isfile(full):
                 return self.send_json(404, {"error": "Not found."})
             self.send_file(full)
 
@@ -361,14 +338,14 @@ def make_handler(app, quiet=False):
                 content_type = "image/svg+xml"
             size = os.path.getsize(full)
             start, end = 0, size - 1
-            # Support "Range" requests so video and audio can stream in small pieces.
+            # Range requests let audio and video stream.
             range_header = self.headers.get("Range")
             match = re.fullmatch(r"bytes=(\d*)-(\d*)", range_header or "")
             if match and size > 0 and (match.group(1) or match.group(2)):
                 if match.group(1):
                     start = int(match.group(1))
                     end = int(match.group(2)) if match.group(2) else size - 1
-                else:  # "bytes=-500" means the last 500 bytes
+                else:
                     start = max(0, size - int(match.group(2)))
                 end = min(end, size - 1)
                 if start > end:

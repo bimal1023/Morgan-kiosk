@@ -1,32 +1,11 @@
-"""
-Sample museum data for the prototype.
-
-Owner: Deewash & Bimal
-
-IMPORTANT: this is SAMPLE data for a class prototype. The room layout is a
-simplified version of the Morgan Library & Museum, and the accession numbers
-are made up ("SAMPLE-0001"...). Before real use, Visitor Services and the
-curators must check every room, walkway, and description (DR-NF4).
-
-The data is loaded into the database the first time the server starts
-(see database.py). Staff can change items afterwards from the staff screen.
-"""
+"""Sample data loaded on first start. Simplified layout and made-up accession numbers."""
 
 from xml.sax.saxutils import escape
 
-# Floor numbers used in the database -> names shown on the kiosk.
 FLOOR_NAMES = {0: "Lower Level", 1: "Ground Floor", 2: "Upper Floor"}
 
-# ---------------------------------------------------------------------------
-# AREAS = places on the floor plan (rooms, galleries, landmarks).
-# x, y, w, h  = rectangle on the floor plan drawing (640 x 360 per floor).
-# hint        = how a visitor recognises the place (used in directions).
-# hours       = None  -> follows normal museum hours
-#               dict  -> its own opening hours {weekday: (open, close)}
-#                        weekday: Monday = 0 ... Sunday = 6
-# ---------------------------------------------------------------------------
+# x, y, w, h: rectangle on a 640x360 floor plan. hours: None = museum hours.
 AREAS = [
-    # ---- Ground Floor ----
     {"id": "ENTRANCE", "name": "Madison Avenue Entrance", "floor": 1, "kind": "landmark",
      "hint": "the main glass doors on Madison Avenue", "x": 20, "y": 140, "w": 100, "h": 80, "hours": None},
     {"id": "GILBERT_COURT", "name": "Gilbert Court", "floor": 1, "kind": "landmark",
@@ -51,7 +30,6 @@ AREAS = [
      "hint": "the outdoor garden through the glass doors", "x": 330, "y": 235, "w": 130, "h": 105,
      "hours": {4: ("11:00", "20:00"), 5: ("11:00", "17:00"), 6: ("11:00", "17:00")}},
 
-    # ---- Upper Floor ----
     {"id": "ELEVATOR_U", "name": "Glass Elevator (Upper Floor)", "floor": 2, "kind": "landmark",
      "hint": "the glass elevator", "x": 140, "y": 275, "w": 80, "h": 65, "hours": None},
     {"id": "UPPER_LOBBY", "name": "Upper Floor Lobby", "floor": 2, "kind": "landmark",
@@ -61,7 +39,6 @@ AREAS = [
     {"id": "THAW", "name": "Clare Eddy Thaw Gallery", "floor": 2, "kind": "gallery",
      "hint": "the small square gallery", "x": 330, "y": 200, "w": 140, "h": 120, "hours": None},
 
-    # ---- Lower Level ----
     {"id": "ELEVATOR_L", "name": "Glass Elevator (Lower Level)", "floor": 0, "kind": "landmark",
      "hint": "the glass elevator", "x": 140, "y": 275, "w": 80, "h": 65, "hours": None},
     {"id": "LOWER_LOBBY", "name": "Lower Level Lobby", "floor": 0, "kind": "landmark",
@@ -72,11 +49,7 @@ AREAS = [
      "hint": "the restrooms", "x": 330, "y": 240, "w": 130, "h": 80, "hours": None},
 ]
 
-# ---------------------------------------------------------------------------
-# PATHS = walkways between two areas (the edges of the map graph).
-# (area_a, area_b, distance_in_metres, uses_stairs,
-#  instruction when walking a -> b, instruction when walking b -> a)
-# ---------------------------------------------------------------------------
+# (area_a, area_b, metres, uses_stairs, a->b instruction, b->a instruction)
 PATHS = [
     ("ENTRANCE", "GILBERT_COURT", 20, False,
      "Walk straight ahead through the doors into Gilbert Court, the tall glass hall with trees.",
@@ -140,20 +113,13 @@ PATHS = [
      "Leave the Restrooms and return to the Lower Level Lobby."),
 ]
 
-# Where each kiosk stands. The kiosk screen is opened as
-#   http://<server>:8000/?kiosk=KIOSK_1
 KIOSKS = [
     {"id": "KIOSK_1", "name": "Kiosk 1 - Madison Avenue Entrance", "area_id": "ENTRANCE"},
     {"id": "KIOSK_2", "name": "Kiosk 2 - Gilbert Court", "area_id": "GILBERT_COURT"},
     {"id": "KIOSK_3", "name": "Kiosk 3 - Upper Floor Lobby", "area_id": "UPPER_LOBBY"},
 ]
 
-# ---------------------------------------------------------------------------
-# ITEMS = objects in the collection (DR-F1 catalogue fields).
-# media: list of (kind, file, caption, permission)
-#   permission = False means the museum has no copyright/lender permission
-#   yet, so the kiosk must NOT show it (DR-F4).
-# ---------------------------------------------------------------------------
+# media: (kind, file, caption, permission). Media without permission is hidden from visitors.
 ITEMS = [
     {"accession_number": "SAMPLE-0001", "title": "Gutenberg Bible", "creator": "Johann Gutenberg (printer)",
      "date_made": "about 1455", "materials": "Ink on paper",
@@ -204,7 +170,6 @@ ITEMS = [
      "spot": "in the first case on your left", "on_display": True, "status_note": "",
      "description": "Thoreau kept a journal for most of his adult life. These notebooks hold "
                     "the ideas he later used in his books.",
-     # permission False -> this image must be hidden from visitors (DR-F4)
      "media": [("image", "item-7.svg", "Thoreau journal (sample image)", False)]},
     {"accession_number": "SAMPLE-0008", "title": "The Three Trees (etching)", "creator": "Rembrandt van Rijn",
      "date_made": "1643", "materials": "Etching on paper",
@@ -229,20 +194,18 @@ ITEMS = [
      "media": [("image", "item-10.svg", "Book of Hours (sample image)", True)]},
 ]
 
-# Staff account for testing the prototype ONLY. Change it before real use.
+# Demo account only. Change before real use.
 DEMO_STAFF_USERNAME = "staff"
 DEMO_STAFF_PASSWORD = "morgan-demo-2026"
 
-# Colours for the placeholder images (one per item, in order).
 _PLACEHOLDER_COLOURS = ["#6b3a2a", "#2f4b3a", "#7a2e2e", "#4a3b6b", "#7a5c1e",
                         "#2e4d6b", "#4f5a2a", "#3d3d3d", "#6b4a2e", "#5a2e4f"]
 
 
 def placeholder_svg(title, creator, colour):
-    """Build a simple SVG picture to stand in for a real photograph."""
     words = title.split()
     lines, current = [], ""
-    for word in words:  # wrap the title onto lines of about 22 characters
+    for word in words:
         if current and len(current) + len(word) + 1 > 22:
             lines.append(current)
             current = word

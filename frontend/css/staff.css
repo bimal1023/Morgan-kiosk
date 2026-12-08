@@ -1,8 +1,7 @@
-/* Staff content manager styles */
 * { box-sizing: border-box; }
 body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   background: #f4f2ee; color: #1f1a17; line-height: 1.4; }
-header { display: flex; justify-content: space-between; align-items: center; padding: .8rem 1.5rem;
+header { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; padding: .8rem 1.5rem;
   background: #7a1f2b; color: #fff; }
 header button { margin-left: .8rem; }
 main { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
@@ -24,7 +23,7 @@ header button { background: #fff; color: #7a1f2b; border-color: #fff; }
 .row { display: flex; gap: .6rem; align-items: center; }
 .row.wrap { flex-wrap: wrap; }
 .row.wrap input, .row.wrap select { width: auto; flex: 1 1 160px; margin: 0; }
-.toolbar { display: flex; justify-content: space-between; align-items: center; }
+.toolbar { display: flex; flex-wrap: wrap; gap: .5rem 1rem; justify-content: space-between; align-items: center; }
 table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #d9d0c4; }
 th, td { padding: .6rem .7rem; border-bottom: 1px solid #ece6dd; text-align: left; vertical-align: top; }
 th { background: #faf7f2; font-size: .85rem; color: #5c534c; }
@@ -38,4 +37,23 @@ td.actions button { margin-left: .3rem; }
 #media-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
   padding: .5rem 0; border-bottom: 1px solid #ece6dd; }
 code { background: #f1ece4; padding: 0 .3rem; border-radius: 4px; }
-@media (max-width: 700px) { .grid { grid-template-columns: 1fr; } }
+@media (pointer: coarse) {
+  button, select, input:not([type="checkbox"]) { min-height: 44px; }
+  .check input { width: 22px; height: 22px; }
+}
+
+/* Phones: each table row becomes a card. */
+@media (max-width: 700px) {
+  main { padding: 1rem; }
+  .grid { grid-template-columns: 1fr; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  table { border: 0; background: none; }
+  thead { display: none; }
+  tr { background: #fff; border: 1px solid #d9d0c4; border-radius: 10px; padding: .6rem .9rem; margin-bottom: .8rem; }
+  td { display: grid; grid-template-columns: 7.5rem 1fr; gap: .5rem; padding: .3rem 0; border: 0; }
+  td::before { content: attr(data-label); color: #5c534c; font-size: .85rem; }
+  td.title-cell { display: block; font-weight: 600; font-size: 1.05rem; padding-bottom: .4rem; }
+  td.title-cell::before, td.actions::before { content: none; }
+  td.actions { display: flex; gap: .5rem; padding-top: .6rem; text-align: left; }
+  td.actions button { flex: 1; margin: 0; }
+}

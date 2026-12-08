@@ -1,10 +1,4 @@
-"""
-Start the Morgan kiosk prototype.
-
-    python3 run.py              -> http://127.0.0.1:8000
-    python3 run.py --reset      -> delete the database and reload the sample data
-    python3 run.py --host 0.0.0.0   -> let tablets/other computers on the network connect
-"""
+"""Start the kiosk server: python3 backend/run.py [--reset] [--host 0.0.0.0] [--port 8000]"""
 
 import argparse
 

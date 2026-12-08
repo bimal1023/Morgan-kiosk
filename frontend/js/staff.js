@@ -1,13 +1,10 @@
-/*
- * Staff content manager (UR-F5: add/change/remove exhibits, UR-F6: move items).
- * Only logged-in staff can use the /api/staff/... routes (SR-NF4).
- */
+// Staff content manager.
 "use strict";
 
 const views = ["login-view", "list-view", "edit-view"];
 let areas = [];
 let items = [];
-let editingId = null;   // null = adding a new item
+let editingId = null;  // null while adding a new item
 
 function show(viewId) {
   views.forEach((id) => { document.getElementById(id).hidden = id !== viewId; });
@@ -50,7 +47,6 @@ function areaName(id) {
   return area ? area.name + " (" + area.floor_name + ")" : id;
 }
 
-// ---------- login ----------
 function showLogin() {
   document.getElementById("who").replaceChildren();
   show("login-view");
@@ -93,17 +89,16 @@ async function logout() {
   showLogin();
 }
 
-// ---------- item list ----------
 async function loadItems(message) {
   const data = await api("GET", "/api/staff/items");
   items = data.items;
   const rows = document.getElementById("item-rows");
   rows.replaceChildren(...items.map((item) => el("tr", {},
-    el("td", { text: item.title }),
-    el("td", { text: item.accession_number }),
-    el("td", { text: areaName(item.area_id) }),
-    el("td", { class: item.on_display ? null : "off", text: item.on_display ? "Yes" : "No" }),
-    el("td", { text: String(item.media.length) }),
+    el("td", { class: "title-cell", text: item.title }),
+    el("td", { "data-label": "Accession no.", text: item.accession_number }),
+    el("td", { "data-label": "Location", text: areaName(item.area_id) }),
+    el("td", { "data-label": "On display", class: item.on_display ? null : "off", text: item.on_display ? "Yes" : "No" }),
+    el("td", { "data-label": "Media", text: String(item.media.length) }),
     el("td", { class: "actions" },
       el("button", { type: "button", class: "secondary", onclick: () => openEditor(item) }, "Edit"),
       el("button", { type: "button", class: "danger", onclick: () => removeItem(item) }, "Delete")))));
@@ -121,7 +116,6 @@ async function removeItem(item) {
   }
 }
 
-// ---------- add / edit ----------
 document.getElementById("btn-new").addEventListener("click", () => openEditor(null));
 document.getElementById("btn-cancel").addEventListener("click", () => loadItems());
 
@@ -161,7 +155,6 @@ document.getElementById("item-form").addEventListener("submit", async (event) =>
   }
 });
 
-// ---------- media ----------
 function renderMedia(item) {
   const list = document.getElementById("media-list");
   document.getElementById("media-error").textContent = "";
@@ -207,5 +200,4 @@ async function removeMedia(media) {
   }
 }
 
-// ---------- start: already logged in? ----------
 api("GET", "/api/staff/me").then((me) => startSession(me.username)).catch(() => showLogin());

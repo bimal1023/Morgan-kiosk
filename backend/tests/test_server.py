@@ -1,7 +1,4 @@
-"""
-Whole-system tests: start the real server on a free port with a temporary
-database, then act like a kiosk and like a staff member. (Owner: shared)
-"""
+"""End-to-end tests against a real server on a free port with a temporary database."""
 
 import json
 import os
@@ -38,7 +35,6 @@ class ServerTests(unittest.TestCase):
         cls.server.server_close()
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
-    # ----- helpers -----
     def request(self, method, path, body=None, cookie=None):
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.base + path, data=data, method=method)
@@ -58,19 +54,18 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(status, 200)
         return headers["Set-Cookie"].split(";")[0]
 
-    # ----- visitor -----
-    def test_kiosk_page_loads(self):                                   # T-W1 (SR-NF3: runs in a browser)
+    def test_kiosk_page_loads(self):  # T-W1
         with urllib.request.urlopen(self.base + "/") as resp:
             self.assertEqual(resp.status, 200)
             self.assertIn(b"Visitor Guide", resp.read())
 
-    def test_search_item(self):                                        # T-W2 (SR-F1 searchItem)
+    def test_search_item(self):  # T-W2
         status, data, _ = self.request("GET", "/api/search?q=dickens")
         self.assertEqual(status, 200)
         self.assertEqual(data["results"][0]["title"], "A Christmas Carol (manuscript)")
         self.assertEqual(data["results"][0]["area_name"], "Morgan Stanley Gallery")
 
-    def test_get_directions(self):                                     # T-W3 (SR-F3 getDirections)
+    def test_get_directions(self):  # T-W3
         _, found, _ = self.request("GET", "/api/search?q=gutenberg")
         item_id = found["results"][0]["id"]
         status, data, _ = self.request("GET", "/api/directions?kiosk=KIOSK_1&item=%d" % item_id)
@@ -78,43 +73,43 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(data["ok"])
         self.assertEqual(data["to"], "East Room")
 
-    def test_directions_from_different_kiosks_differ(self):           # T-W4
+    def test_directions_from_different_kiosks_differ(self):  # T-W4
         _, a, _ = self.request("GET", "/api/directions?kiosk=KIOSK_1&area=EAST_ROOM")
         _, b, _ = self.request("GET", "/api/directions?kiosk=KIOSK_3&area=EAST_ROOM")
         self.assertNotEqual(a["steps"], b["steps"])
 
-    def test_bad_directions_requests(self):                            # T-W5
+    def test_bad_directions_requests(self):  # T-W5
         self.assertEqual(self.request("GET", "/api/directions?kiosk=NOPE&area=EAST_ROOM")[0], 400)
         self.assertEqual(self.request("GET", "/api/directions?kiosk=KIOSK_1")[0], 400)
         self.assertEqual(self.request("GET", "/api/directions?kiosk=KIOSK_1&item=abc")[0], 400)
         self.assertEqual(self.request("GET", "/api/directions?kiosk=KIOSK_1&item=99999")[0], 404)
 
-    def test_floor_plan_area_items(self):                              # T-W6 (UR-F2)
+    def test_floor_plan_area_items(self):  # T-W6
         status, data, _ = self.request("GET", "/api/areas/EAST_ROOM/items")
         self.assertEqual(status, 200)
         self.assertEqual({i["title"] for i in data["items"]}, {"Gutenberg Bible", "Lindau Gospels"})
 
-    def test_media_without_permission_is_hidden(self):                # T-W7 (DR-F4)
+    def test_media_without_permission_is_hidden(self):  # T-W7
         _, found, _ = self.request("GET", "/api/search?q=thoreau")
         _, item, _ = self.request("GET", "/api/items/%d" % found["results"][0]["id"])
         self.assertEqual(item["media"], [])
         self.assertIsNone(item["thumbnail"])
 
-    def test_garden_shows_open_on_friday(self):                        # T-W8 (DR-F5)
+    def test_garden_shows_open_on_friday(self):  # T-W8
         _, data, _ = self.request("GET", "/api/areas")
         garden = next(a for a in data["areas"] if a["id"] == "GARDEN")
         self.assertTrue(garden["open"])
         self.assertEqual(garden["hours_text"], "Open today 11 am - 8 pm")
 
-    def test_path_traversal_blocked(self):                             # T-W9 (security)
-        for path in ["/static/../museum/auth.py", "/static/%2e%2e/data/museum.db", "/museum/server.py"]:
+    def test_path_traversal_blocked(self):  # T-W9
+        for path in ["/static/../backend/museum/auth.py", "/static/%2e%2e/data/museum.db", "/museum/server.py"]:
             try:
                 with urllib.request.urlopen(self.base + path) as resp:
                     self.fail("%s should not be served (got %d)" % (path, resp.status))
             except urllib.error.HTTPError as e:
                 self.assertEqual(e.code, 404)
 
-    def test_20_kiosks_at_once_under_2_seconds(self):                  # T-W10 (SR-NF1, SR-NF2)
+    def test_20_kiosks_at_once_under_2_seconds(self):  # T-W10
         def one_kiosk(n):
             start = time.time()
             self.request("GET", "/api/search?q=gutenberg")
@@ -124,55 +119,50 @@ class ServerTests(unittest.TestCase):
             times = list(pool.map(one_kiosk, range(20)))
         self.assertLess(max(times), 2.0, "slowest kiosk took %.2f s" % max(times))
 
-    # ----- staff -----
-    def test_staff_routes_need_login(self):                            # T-W11 (SR-NF4)
+    def test_staff_routes_need_login(self):  # T-W11
         self.assertEqual(self.request("GET", "/api/staff/items")[0], 401)
         self.assertEqual(self.request("POST", "/api/staff/items", {"title": "x"})[0], 401)
         self.assertEqual(self.request("DELETE", "/api/staff/items/1")[0], 401)
         self.assertEqual(self.request("GET", "/api/staff/items", cookie="staff_session=made-up")[0], 401)
 
-    def test_wrong_password_rejected(self):                            # T-W12
+    def test_wrong_password_rejected(self):  # T-W12
         status, data, _ = self.request("POST", "/api/staff/login", {"username": "staff", "password": "wrong"})
         self.assertEqual(status, 401)
         self.assertNotIn("Set-Cookie", data)
 
-    def test_staff_add_move_and_delete_item(self):                     # T-W13 (UR-F5, UR-F6, SR-F5)
+    def test_staff_add_move_and_delete_item(self):  # T-W13
         cookie = self.login()
         new_item = {"title": "Test Letter", "accession_number": "TEST-0001", "creator": "Test Writer",
                     "area_id": "WEST_ROOM", "description": "Added by a test.", "on_display": True}
         status, created, _ = self.request("POST", "/api/staff/items", new_item, cookie)
         self.assertEqual(status, 201)
 
-        # The new item appears on kiosks straight away.
         _, found, _ = self.request("GET", "/api/search?q=test%20letter")
         self.assertEqual(found["results"][0]["id"], created["id"])
 
-        # Move it to another room: directions follow the move.
         moved = dict(new_item, area_id="THAW")
         self.assertEqual(self.request("PUT", "/api/staff/items/%d" % created["id"], moved, cookie)[0], 200)
         _, route, _ = self.request("GET", "/api/directions?kiosk=KIOSK_1&item=%d" % created["id"])
         self.assertEqual(route["to"], "Clare Eddy Thaw Gallery")
 
-        # Delete it: it disappears from search.
         self.assertEqual(self.request("DELETE", "/api/staff/items/%d" % created["id"], cookie=cookie)[0], 200)
         _, found, _ = self.request("GET", "/api/search?q=test%20letter")
         self.assertEqual(found["results"], [])
 
-    def test_staff_input_is_checked(self):                             # T-W14
+    def test_staff_input_is_checked(self):  # T-W14
         cookie = self.login()
         status, data, _ = self.request("POST", "/api/staff/items",
                                        {"title": "", "accession_number": "", "area_id": "MOON"}, cookie)
         self.assertEqual(status, 400)
         self.assertIn("Title is required", data["error"])
         self.assertIn("valid location", data["error"])
-        # Duplicate accession number
         status, data, _ = self.request("POST", "/api/staff/items",
                                        {"title": "Copy", "accession_number": "SAMPLE-0001", "area_id": "EAST_ROOM"},
                                        cookie)
         self.assertEqual(status, 400)
         self.assertIn("already uses", data["error"])
 
-    def test_staff_media_rules(self):                                  # T-W15 (SR-F4)
+    def test_staff_media_rules(self):  # T-W15
         cookie = self.login()
         bad = self.request("POST", "/api/staff/items/1/media", {"kind": "audio", "file": "clip.wav"}, cookie)
         self.assertEqual(bad[0], 400)
@@ -181,7 +171,7 @@ class ServerTests(unittest.TestCase):
         missing = self.request("POST", "/api/staff/items/1/media", {"kind": "image", "file": "nothere.png"}, cookie)
         self.assertEqual(missing[0], 400)
 
-    def test_logout_ends_session(self):                                # T-W16
+    def test_logout_ends_session(self):  # T-W16
         cookie = self.login()
         self.assertEqual(self.request("GET", "/api/staff/me", cookie=cookie)[0], 200)
         self.request("POST", "/api/staff/logout", {}, cookie)
@@ -197,29 +187,29 @@ class DatabaseTests(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
-    def test_sample_data_loaded(self):                                 # T-B1 (SR-F2, DR-F1)
+    def test_sample_data_loaded(self):  # T-B1
         self.assertEqual(len(self.db.get_all_items()), len(seed_data.ITEMS))
         self.assertEqual(len(self.db.get_paths()), 2 * len(seed_data.PATHS))
         item = self.db.get_all_items()[0]
         for field in ("accession_number", "title", "creator", "date_made", "materials", "area_id"):
             self.assertIn(field, item)
 
-    def test_hours_keys_come_back_as_numbers(self):                    # T-B2 (regression test, see debug log)
+    def test_hours_keys_come_back_as_numbers(self):  # T-B2
         garden = self.db.get_area("GARDEN")
         self.assertIn(4, garden["hours"])
         self.assertEqual(garden["hours"][4], ("11:00", "20:00"))
 
-    def test_create_twice_does_not_duplicate(self):                    # T-B3
+    def test_create_twice_does_not_duplicate(self):  # T-B3
         self.db.create()
         self.assertEqual(len(self.db.get_all_items()), len(seed_data.ITEMS))
 
-    def test_deleting_item_deletes_its_media(self):                    # T-B4
+    def test_deleting_item_deletes_its_media(self):  # T-B4
         item_id = self.db.get_all_items()[0]["id"]
         self.assertTrue(self.db.get_media(item_id, only_permitted=False))
         self.db.delete_item(item_id)
         self.assertEqual(self.db.get_media(item_id, only_permitted=False), [])
 
-    def test_password_is_not_stored_in_plain_text(self):              # T-B5
+    def test_password_is_not_stored_in_plain_text(self):  # T-B5
         staff = self.db.get_staff(seed_data.DEMO_STAFF_USERNAME)
         self.assertNotIn(seed_data.DEMO_STAFF_PASSWORD, json.dumps(staff))
 

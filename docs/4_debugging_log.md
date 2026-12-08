@@ -13,7 +13,7 @@ and fix a bug (copy the template at the bottom).
   The entrance box is small, so the two texts overlapped and were hard to read.
 - **Cause:** the marker was placed at a fixed position inside the top-left corner of the room box
   (`area.y + 14`), which only works for large rooms.
-- **Fix:** draw the marker just **above** the room box (`area.y - 10`) in `static/kiosk.js`
+- **Fix:** draw the marker just **above** the room box (`area.y - 10`) in `frontend/js/kiosk.js`
   (`drawPlan` function). Checked again in English and Spanish — no overlap.
 
 ### Bug 2 — Server test crashed: "URL can't contain control characters"
@@ -50,7 +50,7 @@ and fix a bug (copy the template at the bottom).
 
 ## Debugging techniques we used
 
-1. **Run the tests after every change** (`python3 -m unittest discover -s tests -t . -v`).
+1. **Run the tests after every change** (`python3 -m unittest discover -s backend/tests -t backend -v`).
 2. **Read the traceback from the bottom up**: the last line says what went wrong, the lines
    above show which line of our code caused it.
 3. **Breakpoints in VS Code**: click left of a line number to add a red dot, then start

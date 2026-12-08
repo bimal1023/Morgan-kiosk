@@ -1,11 +1,4 @@
-"""
-Staff login (SR-F5, SR-NF4: only logged-in staff can change content).
-
-Owner: shared
-
-Passwords are never stored as plain text: we store a random "salt" and a
-PBKDF2 hash. Logged-in staff get a random session token in a cookie.
-"""
+"""Staff passwords (salted PBKDF2) and in-memory login sessions."""
 
 import hashlib
 import hmac
@@ -13,7 +6,7 @@ import secrets
 import threading
 import time
 
-SESSION_SECONDS = 60 * 60  # staff are logged out after 1 hour
+SESSION_SECONDS = 60 * 60
 HASH_ROUNDS = 100_000
 
 
@@ -26,12 +19,10 @@ def hash_password(password, salt=None):
 
 def check_password(password, salt, expected_hash):
     _, actual = hash_password(password, salt)
-    return hmac.compare_digest(actual, expected_hash)  # constant-time comparison
+    return hmac.compare_digest(actual, expected_hash)
 
 
 class SessionStore:
-    """Keeps track of logged-in staff. Safe to use from many threads."""
-
     def __init__(self):
         self._sessions = {}
         self._lock = threading.Lock()

@@ -1,12 +1,4 @@
-"""
-Data layer (third tier): stores exhibits, the floor plan, media, and staff.
-
-Owner: shared (Bimal + Deewash)
-
-Uses SQLite, which comes with Python, so nothing needs to be installed.
-Each call opens its own short connection, so many kiosks (threads) can use
-the database at the same time safely.
-"""
+"""SQLite storage. Each call opens its own connection so server threads never share one."""
 
 import json
 import os
@@ -22,7 +14,7 @@ CREATE TABLE IF NOT EXISTS areas (
     kind    TEXT NOT NULL,
     hint    TEXT NOT NULL,
     x INTEGER, y INTEGER, w INTEGER, h INTEGER,
-    hours   TEXT              -- JSON, or NULL for normal museum hours
+    hours   TEXT
 );
 CREATE TABLE IF NOT EXISTS paths (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,8 +46,8 @@ CREATE TABLE IF NOT EXISTS items (
 CREATE TABLE IF NOT EXISTS media (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     item_id    INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
-    kind       TEXT NOT NULL,          -- image / audio / video
-    file       TEXT NOT NULL,          -- file name inside static/media/
+    kind       TEXT NOT NULL,
+    file       TEXT NOT NULL,
     caption    TEXT NOT NULL DEFAULT '',
     permission INTEGER NOT NULL DEFAULT 0
 );
@@ -76,7 +68,6 @@ class Database:
         self.path = path
         self.media_dir = media_dir
 
-    # ---------- setup ----------
     def connect(self):
         conn = sqlite3.connect(self.path, timeout=10)
         conn.row_factory = sqlite3.Row
@@ -84,7 +75,6 @@ class Database:
         return conn
 
     def create(self, reset=False):
-        """Create the tables. Load the sample data if the database is empty."""
         if reset and os.path.exists(self.path):
             os.remove(self.path)
         with self.connect() as conn:
@@ -104,7 +94,6 @@ class Database:
                     (a["id"], a["name"], a["floor"], a["kind"], a["hint"], a["x"], a["y"],
                      a["w"], a["h"], json.dumps(a["hours"]) if a["hours"] else None))
             for a, b, distance, stairs, a_to_b, b_to_a in seed_data.PATHS:
-                # Each walkway can be used in both directions, with its own wording.
                 conn.execute("INSERT INTO paths (from_area, to_area, distance, stairs, instruction) "
                              "VALUES (?, ?, ?, ?, ?)", (a, b, distance, int(stairs), a_to_b))
                 conn.execute("INSERT INTO paths (from_area, to_area, distance, stairs, instruction) "
@@ -128,7 +117,6 @@ class Database:
                          (seed_data.DEMO_STAFF_USERNAME, salt, password_hash))
 
     def write_placeholder_images(self):
-        """Create the sample SVG pictures in static/media/ if they are missing."""
         os.makedirs(self.media_dir, exist_ok=True)
         colours = seed_data._PLACEHOLDER_COLOURS
         for number, item in enumerate(seed_data.ITEMS, start=1):
@@ -139,7 +127,6 @@ class Database:
                 with open(target, "w", encoding="utf-8") as f:
                     f.write(svg)
 
-    # ---------- floor plan ----------
     def get_areas(self):
         with self.connect() as conn:
             rows = conn.execute("SELECT * FROM areas ORDER BY floor DESC, id").fetchall()
@@ -154,7 +141,7 @@ class Database:
     def _area_from_row(row):
         area = dict(row)
         if area["hours"]:
-            # JSON turns the weekday keys into strings ("4"), so turn them back into numbers.
+            # JSON stores weekday keys as strings; turn them back into ints.
             area["hours"] = {int(day): tuple(span) for day, span in json.loads(area["hours"]).items()}
         return area
 
@@ -171,7 +158,6 @@ class Database:
             row = conn.execute("SELECT * FROM kiosks WHERE id = ?", (kiosk_id,)).fetchone()
         return dict(row) if row else None
 
-    # ---------- items ----------
     @staticmethod
     def _item_from_row(row):
         item = dict(row)
@@ -189,7 +175,6 @@ class Database:
         return self._item_from_row(row) if row else None
 
     def validate_item(self, data):
-        """Check staff input. Returns (clean_data, list_of_errors)."""
         errors = []
         clean = {}
         for field in ITEM_TEXT_FIELDS:
@@ -221,7 +206,6 @@ class Database:
             return cur.lastrowid
 
     def update_item(self, item_id, clean):
-        """Save changes, including moving an item to another area (UR-F6)."""
         with self.connect() as conn:
             cur = conn.execute(
                 "UPDATE items SET accession_number=?, title=?, creator=?, date_made=?, materials=?, "
@@ -241,11 +225,10 @@ class Database:
                                (accession_number,)).fetchone()
         return row is not None and row["id"] != except_item_id
 
-    # ---------- media ----------
     def get_media(self, item_id, only_permitted=True):
         sql = "SELECT * FROM media WHERE item_id = ?"
         if only_permitted:
-            sql += " AND permission = 1"  # DR-F4: hide media without permission
+            sql += " AND permission = 1"
         with self.connect() as conn:
             rows = conn.execute(sql + " ORDER BY id", (item_id,)).fetchall()
         result = []
@@ -264,7 +247,7 @@ class Database:
         elif not file.lower().endswith(MEDIA_KINDS[kind]):
             errors.append("A %s file must end with %s." % (kind, " or ".join(MEDIA_KINDS[kind])))
         if not file or "/" in file or "\\" in file or file.startswith("."):
-            errors.append("Enter just the file name (the file goes in the static/media folder).")
+            errors.append("Enter just the file name (the file goes in the frontend/media folder).")
         clean = {"kind": kind, "file": file, "caption": (data.get("caption") or "").strip(),
                  "permission": bool(data.get("permission", False))}
         return clean, errors
@@ -279,7 +262,6 @@ class Database:
         with self.connect() as conn:
             return conn.execute("DELETE FROM media WHERE id = ?", (media_id,)).rowcount == 1
 
-    # ---------- staff ----------
     def get_staff(self, username):
         with self.connect() as conn:
             row = conn.execute("SELECT * FROM staff WHERE username = ?", (username,)).fetchone()

@@ -6,7 +6,7 @@ follows it closely (the file names are given for each part).
 
 ---
 
-## A1. SearchItem — `museum/search.py` (Bimal)
+## A1. SearchItem — `backend/museum/search.py` (Bimal)
 
 ```
 CONSTANT FIELD_WEIGHTS ← {title: 5, creator: 4, exhibition: 3,
@@ -52,7 +52,7 @@ FUNCTION ScoreItem(item, words)
 END FUNCTION
 ```
 
-## A2. ItemsInArea — `museum/search.py` (Bimal)
+## A2. ItemsInArea — `backend/museum/search.py` (Bimal)
 
 ```
 FUNCTION ItemsInArea(items, areaId)
@@ -62,7 +62,7 @@ FUNCTION ItemsInArea(items, areaId)
 END FUNCTION
 ```
 
-## A3. IsAreaOpen — `museum/hours.py` (Deewash)
+## A3. IsAreaOpen — `backend/museum/hours.py` (Deewash)
 
 ```
 FUNCTION Thanksgiving(year)
@@ -89,7 +89,7 @@ FUNCTION IsAreaOpen(area, now)
 END FUNCTION
 ```
 
-## A4. ShortestRoute (Dijkstra) — `museum/directions.py` (Deewash)
+## A4. ShortestRoute (Dijkstra) — `backend/museum/directions.py` (Deewash)
 
 ```
 FUNCTION BuildGraph(paths, accessible, closedAreas)
@@ -137,7 +137,7 @@ FUNCTION ShortestRoute(graph, start, goal)
 END FUNCTION
 ```
 
-## A5. GetDirections — `museum/directions.py` (Deewash)
+## A5. GetDirections — `backend/museum/directions.py` (Deewash)
 
 ```
 FUNCTION GetDirections(areas, paths, startArea, targetArea, now, accessible, item)
@@ -175,7 +175,7 @@ FUNCTION GetDirections(areas, paths, startArea, targetArea, now, accessible, ite
 END FUNCTION
 ```
 
-## A6. StaffUpdateItem — `museum/server.py`, `museum/database.py` (shared)
+## A6. StaffUpdateItem — `backend/museum/server.py`, `backend/museum/database.py` (shared)
 
 ```
 FUNCTION Login(username, password)
@@ -201,7 +201,7 @@ FUNCTION UpdateItem(token, itemId, data)
 END FUNCTION
 ```
 
-## A7. IdleReset — `static/kiosk.js` (Bimal)
+## A7. IdleReset — `frontend/js/kiosk.js` (Bimal)
 
 ```
 CONSTANT IDLE_SECONDS ← 60

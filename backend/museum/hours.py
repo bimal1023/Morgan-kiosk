@@ -1,48 +1,34 @@
-"""
-Opening hours rules (DR-F5: show when areas such as the Garden are closed).
-
-Owner: Deewash
-
-Times are stored as "HH:MM" strings (24-hour clock). Because they are
-zero-padded, comparing the strings ("10:30" < "17:00") gives the same answer
-as comparing the times.
-"""
+"""Opening hours. Times are zero-padded "HH:MM" strings, so string comparison works."""
 
 from datetime import date, timedelta
 
-# Normal museum hours. Weekday: Monday = 0 ... Sunday = 6. Monday is closed.
+# Weekday: Monday = 0 (closed) ... Sunday = 6.
 MUSEUM_HOURS = {
-    1: ("10:30", "17:00"),  # Tuesday
-    2: ("10:30", "17:00"),  # Wednesday
-    3: ("10:30", "17:00"),  # Thursday
-    4: ("10:30", "20:00"),  # Friday
-    5: ("10:30", "17:00"),  # Saturday
-    6: ("10:30", "17:00"),  # Sunday
+    1: ("10:30", "17:00"),
+    2: ("10:30", "17:00"),
+    3: ("10:30", "17:00"),
+    4: ("10:30", "20:00"),
+    5: ("10:30", "17:00"),
+    6: ("10:30", "17:00"),
 }
 
-# Days with an early closing time: (month, day) -> closing time
 EARLY_CLOSING = {(12, 24): "16:00", (12, 31): "17:00"}
 
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 def thanksgiving(year):
-    """Thanksgiving is the fourth Thursday of November."""
     first = date(year, 11, 1)
-    days_until_thursday = (3 - first.weekday()) % 7  # Thursday = 3
+    days_until_thursday = (3 - first.weekday()) % 7
     return first + timedelta(days=days_until_thursday + 21)
 
 
 def holiday_closures(year):
-    """Days the whole museum is closed: Thanksgiving, Christmas, New Year's Day."""
     return {thanksgiving(year), date(year, 12, 25), date(year, 1, 1)}
 
 
 def hours_for(area_hours, day):
-    """Return (open, close) for an area on a given date, or None if closed all day.
-
-    area_hours = None means the area follows the normal museum hours.
-    """
+    """(open, close) on that date, or None if closed. area_hours=None means museum hours."""
     if day in holiday_closures(day.year):
         return None
     table = area_hours if area_hours else MUSEUM_HOURS
@@ -57,11 +43,7 @@ def hours_for(area_hours, day):
 
 
 def is_area_open(area, now):
-    """True if a visitor can enter this area at the date/time `now`.
-
-    Areas without their own hours follow the museum's hours. The kiosks only
-    run while the museum is open, so for those areas we always answer True.
-    """
+    # Kiosks only run while the museum is open, so areas on museum hours are always open.
     if not area.get("hours"):
         return True
     span = hours_for(area["hours"], now.date())
@@ -72,7 +54,6 @@ def is_area_open(area, now):
 
 
 def format_time(hhmm):
-    """'11:00' -> '11 am', '10:30' -> '10:30 am', '20:00' -> '8 pm'."""
     hour, minute = (int(part) for part in hhmm.split(":"))
     suffix = "am" if hour < 12 else "pm"
     hour12 = hour % 12 or 12
@@ -80,14 +61,13 @@ def format_time(hhmm):
 
 
 def next_opening_text(area, now):
-    """Sentence telling the visitor when a closed area opens next."""
     for days_ahead in range(0, 15):
         day = now.date() + timedelta(days=days_ahead)
         span = hours_for(area.get("hours"), day)
         if span is None:
             continue
         if days_ahead == 0 and now.strftime("%H:%M") >= span[0]:
-            continue  # today's opening time has already passed
+            continue
         if days_ahead == 0:
             label = "today"
         elif days_ahead == 1:
@@ -99,7 +79,6 @@ def next_opening_text(area, now):
 
 
 def hours_today_text(area, now):
-    """Short label for the floor plan, e.g. 'Open today 11 am - 8 pm'."""
     span = hours_for(area.get("hours"), now.date())
     if span is None:
         return "Closed today"

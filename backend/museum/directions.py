@@ -1,19 +1,4 @@
-"""
-Landmark directions (UR-F4 / SR-F3: getDirections(item)).
-
-Owner: Deewash
-
-The museum is stored as a graph:
-  - each AREA (room, gallery, landmark) is a node
-  - each PATH (walkway) is an edge with a distance in metres and a
-    landmark-based sentence such as "Cross Gilbert Court to the passage..."
-
-To give directions we:
-  1. check the item can be visited (on display, area open)        DR-F2, DR-F5
-  2. find the shortest route with Dijkstra's algorithm
-     (skipping stairs for a step-free route, and closed areas)      UR-NF2
-  3. turn the route into numbered steps that mention landmarks      DR-F3
-"""
+"""Landmark directions: Dijkstra over areas (nodes) and walkways (edges)."""
 
 import heapq
 import math
@@ -21,20 +6,15 @@ import math
 from . import hours
 from .seed_data import FLOOR_NAMES
 
-WALKING_METRES_PER_MINUTE = 50  # slow, relaxed museum walking pace
+WALKING_METRES_PER_MINUTE = 50
 
 
 class NoRouteError(Exception):
-    """Raised when there is no way to reach the destination."""
+    pass
 
 
 def build_graph(paths, accessible=False, closed_areas=()):
-    """Turn the list of paths into {area_id: [paths leaving that area]}.
-
-    accessible=True leaves out paths that use stairs.
-    Paths that lead INTO a closed area are left out, so the route never
-    passes through it.
-    """
+    """{area_id: [outgoing paths]}, skipping stairs if accessible and paths into closed areas."""
     graph = {}
     for path in paths:
         if accessible and path["stairs"]:
@@ -46,15 +26,11 @@ def build_graph(paths, accessible=False, closed_areas=()):
 
 
 def shortest_route(graph, start, goal):
-    """Dijkstra's algorithm. Returns the list of paths to walk, in order.
-
-    Returns [] if start == goal. Raises NoRouteError if goal cannot be reached.
-    """
     if start == goal:
         return []
     best_distance = {start: 0}
-    came_by = {}               # area -> the path we used to reach it
-    queue = [(0, start)]       # (distance so far, area), smallest distance first
+    came_by = {}
+    queue = [(0, start)]
     visited = set()
 
     while queue:
@@ -75,7 +51,6 @@ def shortest_route(graph, start, goal):
     if goal not in came_by:
         raise NoRouteError("No route from %s to %s" % (start, goal))
 
-    # Walk backwards from the goal to the start, then reverse.
     route = []
     area = goal
     while area != start:
@@ -91,16 +66,12 @@ def is_elevator_ride(path):
 
 
 def route_to_steps(route):
-    """Turn the route into sentences.
-
-    Two elevator rides in a row (Upper Floor -> Ground -> Lower Level) become
-    one step: "Take the glass elevator down to the Lower Level."
-    """
+    """One sentence per path; back-to-back elevator rides merge into one step."""
     steps = []
     previous = None
     for path in route:
         if previous is not None and is_elevator_ride(previous) and is_elevator_ride(path):
-            steps[-1] = path["instruction"]   # replace the first ride with the final one
+            steps[-1] = path["instruction"]
         else:
             steps.append(path["instruction"])
         previous = path
@@ -117,14 +88,6 @@ def arrival_text(target_area, item=None):
 
 
 def plan_directions(areas, paths, start_area_id, target_area_id, now, accessible=False, item=None):
-    """Main function used by the server.
-
-    areas : list of area dicts (from the database)
-    paths : list of path dicts
-    item  : the item the visitor wants (optional; None when going to an area)
-    Returns a dict. "ok" is False when we cannot give directions, with a
-    friendly "message" for the visitor.
-    """
     areas_by_id = {a["id"]: a for a in areas}
     start = areas_by_id.get(start_area_id)
     target = areas_by_id.get(target_area_id)
@@ -132,13 +95,11 @@ def plan_directions(areas, paths, start_area_id, target_area_id, now, accessible
         return {"ok": False, "reason": "unknown_place",
                 "message": "Sorry, we could not find that place. Please ask a member of staff."}
 
-    # DR-F2: never send visitors to items that are not on display.
     if item is not None and not item["on_display"]:
         note = (" " + item["status_note"]) if item.get("status_note") else ""
         return {"ok": False, "reason": "not_on_display",
                 "message": "\"%s\" is not on display right now.%s" % (item["title"], note)}
 
-    # DR-F5: closed areas.
     if not hours.is_area_open(target, now):
         return {"ok": False, "reason": "area_closed",
                 "message": "%s is closed right now. %s" % (target["name"], hours.next_opening_text(target, now))}

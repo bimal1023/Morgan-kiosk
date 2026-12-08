@@ -12,7 +12,7 @@ We tested in two ways:
 In the VS Code terminal, from the `morgan-kiosk` folder:
 
 ```
-python3 -m unittest discover -s tests -t . -v
+python3 -m unittest discover -s backend/tests -t backend -v
 ```
 
 Or in VS Code: **Run and Debug → "Run all tests"**, or open the **Testing** panel (the flask icon).
@@ -25,7 +25,7 @@ server on a free port with a temporary database, so they never change `data/muse
 
 Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, macOS).
 
-### Search — `tests/test_search.py` (Bimal)
+### Search — `backend/tests/test_search.py` (Bimal)
 
 | ID | What is tested | Input | Expected result | Result |
 |----|----------------|-------|-----------------|--------|
@@ -43,7 +43,7 @@ Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, mac
 | T-S12 | Title match beats description match | "gutenberg" | Bible above a letter that mentions it | Pass |
 | T-S13 | Items in a floor-plan area (UR-F2) | ENGELHARD, RESTROOMS | 2 items / none | Pass |
 
-### Directions and opening hours — `tests/test_directions.py` (Deewash)
+### Directions and opening hours — `backend/tests/test_directions.py` (Deewash)
 
 | ID | What is tested | Input | Expected result | Result |
 |----|----------------|-------|-----------------|--------|
@@ -73,7 +73,7 @@ Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, mac
 | T-H7 | Time format | 11:00, 10:30, 20:00, 12:00, 00:15 | 11 am, 10:30 am, 8 pm, 12 pm, 12:15 am | Pass |
 | T-H8 | Opens later today | Garden, Friday 09:00 | "It opens today at 11 am." | Pass |
 
-### Whole system — `tests/test_server.py` (shared)
+### Whole system — `backend/tests/test_server.py` (shared)
 
 | ID | What is tested | Expected result | Result |
 |----|----------------|-----------------|--------|
@@ -85,7 +85,7 @@ Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, mac
 | T-W6 | Floor plan area items (UR-F2) | East Room → Gutenberg Bible, Lindau Gospels | Pass |
 | T-W7 | Media without permission hidden (DR-F4) | Thoreau journal has no image shown | Pass |
 | T-W8 | Garden hours shown on the floor plan | Friday: "Open today 11 am - 8 pm" | Pass |
-| T-W9 | Path traversal blocked (security) | `/static/../museum/auth.py` etc. → 404 | Pass |
+| T-W9 | Path traversal blocked (security) | `/static/../backend/museum/auth.py` etc. → 404 | Pass |
 | T-W10 | 20 kiosks at once (SR-NF1, SR-NF2) | 20 parallel search + directions, all under 2 s | Pass |
 | T-W11 | Staff pages need login (SR-NF4) | 401 without login or with a fake cookie | Pass |
 | T-W12 | Wrong password | 401, no cookie | Pass |
@@ -103,7 +103,7 @@ Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, mac
 
 ## Manual test checklist (for "swap and test each other's work", Tue Dec 1)
 
-Start the server (`python3 run.py`) and open `http://127.0.0.1:8000/?kiosk=KIOSK_1`.
+Start the server (`python3 backend/run.py`) and open `http://127.0.0.1:8000/?kiosk=KIOSK_1`.
 Write **Pass / Fail** and take a screenshot for the report.
 
 | ID | Steps | Expected | Pass/Fail |
