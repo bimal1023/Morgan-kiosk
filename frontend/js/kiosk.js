@@ -33,6 +33,7 @@ const STRINGS = {
     routeMap: "Route map", wholeRoute: "Whole route", showWholeRoute: "Show the whole route",
     tapStep: "Touch a step to see it on the map.", photoCredits: "Photo credits:", mapOf: "Map of the {floor}",
     elevator: "Elevator", legendStairs: "Stairs", legendStep: "Step number", legendDestination: "Destination",
+    staff: "Staff",
   },
   es: {
     title: "Guía para visitantes", youAreHere: "Usted está aquí:",
@@ -64,6 +65,7 @@ const STRINGS = {
     routeMap: "Mapa de la ruta", wholeRoute: "Ruta completa", showWholeRoute: "Ver la ruta completa",
     tapStep: "Toque un paso para verlo en el mapa.", photoCredits: "Créditos de las fotos:", mapOf: "Plano de {floor}",
     elevator: "Ascensor", legendStairs: "Escaleras", legendStep: "Número de paso", legendDestination: "Destino",
+    staff: "Personal",
   },
 };
 const FLOOR_LABELS = {
@@ -1031,6 +1033,7 @@ async function init() {
       const area = areas.areas.find((a) => a.id === kiosk.area_id);
       state.kiosk = { ...kiosk, area_name: area ? area.name : "" };
     }
+    document.getElementById("staff-link").href = "/staff?kiosk=" + encodeURIComponent(state.kioskId);
   } catch (err) {
     console.error(err);
   }

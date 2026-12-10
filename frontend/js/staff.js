@@ -200,4 +200,15 @@ async function removeMedia(media) {
   }
 }
 
-api("GET", "/api/staff/me").then((me) => startSession(me.username)).catch(() => showLogin());
+const kiosk = new URLSearchParams(window.location.search).get("kiosk");
+if (kiosk) document.getElementById("kiosk-link").href = "/?kiosk=" + encodeURIComponent(kiosk);
+
+// Already logged in, or the server was started with --demo-login: skip the login form.
+async function init() {
+  for (const [method, path] of [["GET", "/api/staff/me"], ["POST", "/api/staff/demo-login"]]) {
+    const response = await fetch(path, { method, cache: "no-store", credentials: "same-origin" }).catch(() => null);
+    if (response && response.ok) return startSession((await response.json()).username);
+  }
+  showLogin();
+}
+init();

@@ -2,7 +2,7 @@
 
 We tested in two ways:
 
-1. **Automated tests**: 63 tests written with Python's built-in `unittest`.
+1. **Automated tests**: 65 tests written with Python's built-in `unittest`.
    They run in about 1.5 seconds.
 2. **Manual tests**: a person uses the kiosk and staff screens in a web browser
    and follows the checklist below.
@@ -23,7 +23,7 @@ server on a free port with a temporary database, so they never change `data/muse
 
 ## Automated test results
 
-Last run: **63 tests, 63 passed, 0 failed** (10 December 2026, Python 3.9.6, macOS).
+Last run: **65 tests, 65 passed, 0 failed** (10 December 2026, Python 3.9.6, macOS).
 
 ### Search — `backend/tests/test_search.py` (Bimal)
 
@@ -96,6 +96,8 @@ Last run: **63 tests, 63 passed, 0 failed** (10 December 2026, Python 3.9.6, mac
 | T-W16 | Logout | session no longer works | Pass |
 | T-W17 | Room photos and doorways for the map | East Room has its photo and credit; East Room–Rotunda link listed; photo file is served | Pass |
 | T-W18 | Directions include the object's photo | Gutenberg Bible → its photo and credit | Pass |
+| T-W19 | Demo login is off unless asked for (SR-NF4) | `/api/staff/demo-login` → 404 | Pass |
+| T-W20 | Demo login (`--demo-login`) works only on the server's own computer | logged in as staff from 127.0.0.1; another address → 404 | Pass |
 | T-B1 | Sample data loaded (SR-F2, DR-F1) | all items, paths, catalogue fields present | Pass |
 | T-B2 | Opening-hours days stored correctly | Garden hours read back with number keys | Pass |
 | T-B3 | Starting twice does not duplicate data | same number of items | Pass |

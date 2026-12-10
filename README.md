@@ -58,11 +58,13 @@ Other options:
 | Command | What it does |
 |---------|--------------|
 | `python3 backend/run.py --reset` | Delete the database and reload the sample data |
+| `python3 backend/run.py --demo-login` | The **Staff** tab on the kiosk opens the staff screen already logged in as the demo account, with no password to type. Works only on the computer running the server; off by default |
 | `python3 backend/run.py --port 8080` | Use a different port |
 | `python3 backend/run.py --host 0.0.0.0` | Let phones, tablets and other computers on the same Wi-Fi connect (open `http://<this computer's IP>:8000`) |
-| `python3 -m unittest discover -s backend/tests -t backend -v` | Run all 63 tests |
+| `python3 -m unittest discover -s backend/tests -t backend -v` | Run all 65 tests |
 
-You can also use **Run and Debug** (left sidebar) → *Run kiosk server* / *Run all tests*.
+You can also use **Run and Debug** (left sidebar) → *Run kiosk server*, *Run kiosk server (staff logged in)*,
+or *Run all tests*.
 
 ## Screens and devices
 
@@ -74,7 +76,9 @@ You can also use **Run and Debug** (left sidebar) → *Run kiosk server* / *Run 
   photo of the place they lead to, and the last step shows the object to look for. On portrait
   screens and phones the map sits above the steps.
 - **Floor plan:** the same map for exploring; touch a room to see its photo and the objects in it.
-- **Staff screen:** log in, then add, edit, move, or remove items and their media.
+- **Staff screen:** log in, then add, edit, move, or remove items and their media. The **Staff** tab on the
+  right edge of the kiosk opens it (at the bottom of the page on phones and tablets), and *Back to kiosk*
+  returns to the same kiosk.
 - **Any screen size:** both screens adapt to phones, tablets, the kiosk display, and large screens.
   On phones the on-screen keyboard is hidden (the phone's own keyboard is used), the floor plan
   scrolls sideways, and the staff list shows each item as a card.

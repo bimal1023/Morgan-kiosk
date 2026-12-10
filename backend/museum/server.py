@@ -11,7 +11,7 @@ from http import cookies
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import auth, directions, hours, search
+from . import auth, directions, hours, search, seed_data
 from .database import Database
 from .seed_data import FLOOR_NAMES
 
@@ -21,6 +21,7 @@ MEDIA_DIR = os.path.join(FRONTEND_DIR, "media")
 DEFAULT_DB_PATH = os.path.join(BACKEND_DIR, "data", "museum.db")
 MAX_BODY_BYTES = 1_000_000
 COOKIE_NAME = "staff_session"
+LOCAL_ADDRESSES = {"127.0.0.1", "::1", "::ffff:127.0.0.1"}
 
 
 def media_url(file):
@@ -35,12 +36,13 @@ class ApiError(Exception):
 
 
 class Request:
-    def __init__(self, method, params, query, body, token):
+    def __init__(self, method, params, query, body, token, client=None):
         self.method = method
         self.params = params
         self.query = query
         self.body = body
         self.token = token
+        self.client = client
         self.username = None
 
     def arg(self, name, default=""):
@@ -49,10 +51,11 @@ class Request:
 
 
 class MuseumApp:
-    def __init__(self, db, clock=datetime.now):
+    def __init__(self, db, clock=datetime.now, demo_login=False):
         self.db = db
         self.sessions = auth.SessionStore()
         self.clock = clock
+        self.demo_login = demo_login
         # (method, pattern, handler, staff_only)
         self.routes = [
             ("GET", r"/api/kiosks", self.api_kiosks, False),
@@ -62,6 +65,7 @@ class MuseumApp:
             ("GET", r"/api/items/(?P<item_id>\d+)", self.api_item, False),
             ("GET", r"/api/directions", self.api_directions, False),
             ("POST", r"/api/staff/login", self.api_login, False),
+            ("POST", r"/api/staff/demo-login", self.api_demo_login, False),
             ("POST", r"/api/staff/logout", self.api_logout, False),
             ("GET", r"/api/staff/me", self.api_me, True),
             ("GET", r"/api/staff/items", self.api_staff_items, True),
@@ -72,7 +76,7 @@ class MuseumApp:
             ("DELETE", r"/api/staff/media/(?P<media_id>\d+)", self.api_delete_media, True),
         ]
 
-    def handle(self, method, path, query, body, token):
+    def handle(self, method, path, query, body, token, client=None):
         path_matched = False
         for route_method, pattern, func, staff_only in self.routes:
             match = re.fullmatch(pattern, path)
@@ -81,7 +85,7 @@ class MuseumApp:
             path_matched = True
             if route_method != method:
                 continue
-            req = Request(method, match.groupdict(), query, body, token)
+            req = Request(method, match.groupdict(), query, body, token, client)
             if staff_only:
                 req.username = self.sessions.get(token)
                 if req.username is None:
@@ -196,6 +200,17 @@ class MuseumApp:
         staff = self.db.get_staff(username)
         if staff is None or not auth.check_password(password, staff["salt"], staff["password_hash"]):
             raise ApiError(401, "Wrong username or password.")
+        return self._start_session(username)
+
+    def api_demo_login(self, req):
+        """Only with --demo-login, and only from the computer running the server."""
+        if not self.demo_login or req.client not in LOCAL_ADDRESSES:
+            raise ApiError(404, "Not found.")
+        if self.db.get_staff(seed_data.DEMO_STAFF_USERNAME) is None:
+            raise ApiError(404, "Not found.")
+        return self._start_session(seed_data.DEMO_STAFF_USERNAME)
+
+    def _start_session(self, username):
         token = self.sessions.create(username)
         cookie = "%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d" % (
             COOKIE_NAME, token, auth.SESSION_SECONDS)
@@ -309,7 +324,8 @@ def make_handler(app, quiet=False):
         def handle_api(self, method, url):
             try:
                 body = self.read_json_body() if method in ("POST", "PUT") else {}
-                result = app.handle(method, url.path, parse_qs(url.query), body, self.session_token())
+                result = app.handle(method, url.path, parse_qs(url.query), body, self.session_token(),
+                                    self.client_address[0])
                 status, payload = result[0], result[1]
                 headers = result[2] if len(result) > 2 else {}
                 self.send_json(status, payload, headers)
@@ -385,11 +401,12 @@ def make_handler(app, quiet=False):
     return Handler
 
 
-def create_server(host="127.0.0.1", port=8000, db_path=DEFAULT_DB_PATH, reset=False, quiet=False, clock=None):
+def create_server(host="127.0.0.1", port=8000, db_path=DEFAULT_DB_PATH, reset=False, quiet=False, clock=None,
+                  demo_login=False):
     os.makedirs(os.path.dirname(db_path), exist_ok=True)
     db = Database(db_path, media_dir=MEDIA_DIR)
     db.create(reset=reset)
-    app = MuseumApp(db, clock=clock or datetime.now)
+    app = MuseumApp(db, clock=clock or datetime.now, demo_login=demo_login)
     server = ThreadingHTTPServer((host, port), make_handler(app, quiet=quiet))
     server.daemon_threads = True
     return server, app

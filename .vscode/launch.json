@@ -10,6 +10,15 @@
       "console": "integratedTerminal"
     },
     {
+      "name": "Run kiosk server (staff logged in)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/backend/run.py",
+      "args": ["--demo-login"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
       "name": "Run kiosk server (reset sample data)",
       "type": "debugpy",
       "request": "launch",

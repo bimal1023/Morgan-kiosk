@@ -14,7 +14,7 @@ from datetime import datetime
 
 from museum import seed_data
 from museum.database import Database
-from museum.server import create_server
+from museum.server import ApiError, create_server
 
 FRIDAY_NOON = datetime(2026, 11, 27, 12, 0)
 
@@ -117,6 +117,9 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(result["item_photo"], "/static/media/item-gutenberg-bible.jpg")
         self.assertIn("Rob Shenk", result["item_photo_credit"])
 
+    def test_demo_login_is_off_by_default(self):  # T-W19
+        self.assertEqual(self.request("POST", "/api/staff/demo-login", {})[0], 404)
+
     def test_path_traversal_blocked(self):  # T-W9
         for path in ["/static/../backend/museum/auth.py", "/static/%2e%2e/data/museum.db", "/museum/server.py"]:
             try:
@@ -192,6 +195,31 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.request("GET", "/api/staff/me", cookie=cookie)[0], 200)
         self.request("POST", "/api/staff/logout", {}, cookie)
         self.assertEqual(self.request("GET", "/api/staff/me", cookie=cookie)[0], 401)
+
+
+class DemoLoginTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.server, self.app = create_server(port=0, db_path=os.path.join(self.tmp, "test.db"),
+                                              reset=True, quiet=True, demo_login=True)
+        self.base = "http://127.0.0.1:%d" % self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_demo_login_works_only_from_this_computer(self):  # T-W20
+        req = urllib.request.Request(self.base + "/api/staff/demo-login", data=b"", method="POST")
+        with urllib.request.urlopen(req) as resp:
+            cookie = resp.headers["Set-Cookie"].split(";")[0]
+        me = urllib.request.Request(self.base + "/api/staff/me", headers={"Cookie": cookie})
+        with urllib.request.urlopen(me) as resp:
+            self.assertEqual(json.loads(resp.read())["username"], seed_data.DEMO_STAFF_USERNAME)
+        with self.assertRaises(ApiError) as ctx:
+            self.app.handle("POST", "/api/staff/demo-login", {}, {}, None, "192.168.1.20")
+        self.assertEqual(ctx.exception.status, 404)
 
 
 class DatabaseTests(unittest.TestCase):

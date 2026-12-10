@@ -525,6 +525,17 @@ html.contrast .seg-btn[aria-pressed="true"] { background: var(--ink); color: #00
 html.contrast .idle-card { border-color: var(--ink); }
 @keyframes idle-in { from { opacity: 0; } to { opacity: 1; } }
 
+/* Staff shortcut on the right edge; at the bottom of the page on small screens. */
+.staff-tab {
+  position: fixed; right: 0; top: 50%; transform: translateY(-50%); z-index: 6;
+  writing-mode: vertical-rl; padding: 1.1rem .7rem; border-radius: 8px 0 0 8px;
+  background: var(--ink); color: var(--paper); text-decoration: none;
+  font-family: var(--mono); font-size: .7rem; letter-spacing: .14em; text-transform: uppercase;
+  opacity: .55; transition: opacity var(--t) var(--ease);
+}
+@media (hover: hover) { .staff-tab:hover { opacity: 1; } }
+.staff-tab:focus-visible { opacity: 1; }
+
 /* Spanish strings run ~20% longer: let headings hyphenate and controls wrap cleanly. */
 h1, h2, .step-text, .tile strong { hyphens: auto; overflow-wrap: break-word; }
 .ctl, .seg-btn, .tab { white-space: nowrap; }
@@ -546,6 +557,10 @@ h1, h2, .step-text, .tile strong { hyphens: auto; overflow-wrap: break-word; }
   main { padding: var(--s5) var(--s4) var(--s7); }
   .btn.back { margin-top: 0; }
   .step-text { font-size: 1.6rem; }
+  .staff-tab {
+    position: static; transform: none; writing-mode: horizontal-tb; display: block; width: fit-content;
+    margin: 0 auto var(--s5); padding: .9rem 1.4rem; border-radius: var(--r-pill);
+  }
   .seg { width: 100%; }
   .seg-btn { flex: 1; }
 }
