@@ -67,13 +67,18 @@ def is_elevator_ride(path):
 
 def route_to_steps(route):
     """One sentence per path; back-to-back elevator rides merge into one step."""
+    return [text for text, _ in _group_steps(route)]
+
+
+def _group_steps(route):
+    """(instruction, [first, last] index into the route's area list) for each step."""
     steps = []
     previous = None
-    for path in route:
+    for index, path in enumerate(route):
         if previous is not None and is_elevator_ride(previous) and is_elevator_ride(path):
-            steps[-1] = path["instruction"]
+            steps[-1] = (path["instruction"], [steps[-1][1][0], index + 1])
         else:
-            steps.append(path["instruction"])
+            steps.append((path["instruction"], [index, index + 1]))
         previous = path
     return steps
 
@@ -117,8 +122,9 @@ def plan_directions(areas, paths, start_area_id, target_area_id, now, accessible
         return {"ok": False, "reason": "no_route", "message": message}
 
     distance = sum(p["distance"] for p in route)
-    steps = route_to_steps(route)
-    steps.append(arrival_text(target, item))
+    grouped = _group_steps(route)
+    steps = [text for text, _ in grouped] + [arrival_text(target, item)]
+    legs = [leg for _, leg in grouped] + [[len(route), len(route)]]
     return {
         "ok": True,
         "from": start["name"],
@@ -126,6 +132,7 @@ def plan_directions(areas, paths, start_area_id, target_area_id, now, accessible
         "to_floor": FLOOR_NAMES.get(target["floor"], ""),
         "steps": steps,
         "area_ids": [start_area_id] + [p["to_area"] for p in route],
+        "legs": legs,
         "distance_m": distance,
         "minutes": max(1, math.ceil(distance / WALKING_METRES_PER_MINUTE)),
         "accessible": accessible,

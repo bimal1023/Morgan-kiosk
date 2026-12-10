@@ -101,6 +101,22 @@ class ServerTests(unittest.TestCase):
         self.assertTrue(garden["open"])
         self.assertEqual(garden["hours_text"], "Open today 11 am - 8 pm")
 
+    def test_areas_have_photos_and_links(self):  # T-W17
+        _, data, _ = self.request("GET", "/api/areas")
+        east = next(a for a in data["areas"] if a["id"] == "EAST_ROOM")
+        self.assertEqual(east["photo"], "/static/media/room-east.jpg")
+        self.assertIn("CC0", east["photo_credit"])
+        self.assertIn(["EAST_ROOM", "ROTUNDA", False], data["links"])
+        self.assertIn(["GILBERT_COURT", "UPPER_LOBBY", True], data["links"])
+        with urllib.request.urlopen(self.base + east["photo"]) as resp:
+            self.assertEqual(resp.status, 200)
+
+    def test_directions_include_item_photo(self):  # T-W18
+        _, found, _ = self.request("GET", "/api/search?q=gutenberg")
+        _, result, _ = self.request("GET", "/api/directions?kiosk=KIOSK_1&item=%d" % found["results"][0]["id"])
+        self.assertEqual(result["item_photo"], "/static/media/item-gutenberg-bible.jpg")
+        self.assertIn("Rob Shenk", result["item_photo_credit"])
+
     def test_path_traversal_blocked(self):  # T-W9
         for path in ["/static/../backend/museum/auth.py", "/static/%2e%2e/data/museum.db", "/museum/server.py"]:
             try:
@@ -208,6 +224,17 @@ class DatabaseTests(unittest.TestCase):
         self.assertTrue(self.db.get_media(item_id, only_permitted=False))
         self.db.delete_item(item_id)
         self.assertEqual(self.db.get_media(item_id, only_permitted=False), [])
+
+    def test_old_database_is_upgraded(self):  # T-B6
+        with self.db.connect() as conn:
+            conn.execute("ALTER TABLE areas DROP COLUMN photo")
+            conn.execute("ALTER TABLE areas DROP COLUMN photo_credit")
+            conn.execute("UPDATE media SET file = 'item-1.svg' WHERE file = 'item-gutenberg-bible.jpg'")
+        self.db.create()
+        self.assertEqual(self.db.get_area("ROTUNDA")["photo"], "room-rotunda.jpg")
+        files = [m["file"] for i in self.db.get_all_items() for m in self.db.get_media(i["id"], only_permitted=False)]
+        self.assertIn("item-gutenberg-bible.jpg", files)
+        self.assertNotIn("item-1.svg", files)
 
     def test_password_is_not_stored_in_plain_text(self):  # T-B5
         staff = self.db.get_staff(seed_data.DEMO_STAFF_USERNAME)

@@ -23,6 +23,10 @@ MAX_BODY_BYTES = 1_000_000
 COOKIE_NAME = "staff_session"
 
 
+def media_url(file):
+    return "/static/media/" + file if file else None
+
+
 class ApiError(Exception):
     def __init__(self, status, message):
         super().__init__(message)
@@ -106,7 +110,7 @@ class MuseumApp:
             "spot": item["spot"],
             "on_display": item["on_display"],
             "status_note": item["status_note"] if not item["on_display"] else "",
-            "thumbnail": ("/static/media/" + images[0]["file"]) if images else None,
+            "thumbnail": media_url(images[0]["file"]) if images else None,
         }
 
     def _get_item_or_404(self, item_id):
@@ -128,8 +132,10 @@ class MuseumApp:
                 "x": area["x"], "y": area["y"], "w": area["w"], "h": area["h"],
                 "open": hours.is_area_open(area, now),
                 "hours_text": hours.hours_today_text(area, now) if area["hours"] else "",
+                "photo": media_url(area["photo"]), "photo_credit": area["photo_credit"],
             })
-        return 200, {"areas": result, "floors": FLOOR_NAMES}
+        links = {tuple(sorted((p["from_area"], p["to_area"]))) + (bool(p["stairs"]),) for p in self.db.get_paths()}
+        return 200, {"areas": result, "floors": FLOOR_NAMES, "links": sorted(links)}
 
     def api_area_items(self, req):
         area = self.db.get_area(req.params["area_id"])
@@ -143,7 +149,8 @@ class MuseumApp:
             closed_text = "%s is closed right now. %s" % (area["name"], hours.next_opening_text(area, now))
         return 200, {"area": {"id": area["id"], "name": area["name"],
                               "floor_name": FLOOR_NAMES.get(area["floor"], ""),
-                              "open": not closed_text, "closed_text": closed_text},
+                              "open": not closed_text, "closed_text": closed_text,
+                              "photo": media_url(area["photo"]), "photo_credit": area["photo_credit"]},
                      "items": [self.public_item(i, areas_by_id) for i in found]}
 
     def api_search(self, req):
@@ -177,6 +184,10 @@ class MuseumApp:
         result = directions.plan_directions(
             self.db.get_areas(), self.db.get_paths(), kiosk["area_id"], target_area_id,
             now=self.clock(), accessible=accessible, item=item)
+        if result["ok"] and item is not None:
+            images = [m for m in self.db.get_media(item["id"]) if m["kind"] == "image"]
+            result["item_photo"] = media_url(images[0]["file"]) if images else None
+            result["item_photo_credit"] = images[0]["caption"] if images else ""
         return 200, result
 
     def api_login(self, req):

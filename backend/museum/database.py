@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS areas (
     kind    TEXT NOT NULL,
     hint    TEXT NOT NULL,
     x INTEGER, y INTEGER, w INTEGER, h INTEGER,
-    hours   TEXT
+    hours   TEXT,
+    photo        TEXT NOT NULL DEFAULT '',
+    photo_credit TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS paths (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -79,20 +81,38 @@ class Database:
             os.remove(self.path)
         with self.connect() as conn:
             conn.executescript(SCHEMA)
+            self._upgrade(conn)
             empty = conn.execute("SELECT COUNT(*) FROM areas").fetchone()[0] == 0
         if empty:
             self.load_sample_data()
         if self.media_dir:
             self.write_placeholder_images()
 
+    @staticmethod
+    def _upgrade(conn):
+        """Bring a database made by an older version up to date."""
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(areas)")}
+        if "photo" not in columns:
+            conn.execute("ALTER TABLE areas ADD COLUMN photo TEXT NOT NULL DEFAULT ''")
+            conn.execute("ALTER TABLE areas ADD COLUMN photo_credit TEXT NOT NULL DEFAULT ''")
+            for area_id, (file, credit) in seed_data.AREA_PHOTOS.items():
+                conn.execute("UPDATE areas SET photo = ?, photo_credit = ? WHERE id = ?", (file, credit, area_id))
+        # Older sample data used item-N.svg placeholders; switch those rows to the photos.
+        for number, item in enumerate(seed_data.ITEMS, start=1):
+            _, file, caption, _ = item["media"][0]
+            conn.execute("UPDATE media SET file = ?, caption = ? WHERE file = ? AND item_id IN "
+                         "(SELECT id FROM items WHERE accession_number = ?)",
+                         (file, caption, "item-%d.svg" % number, item["accession_number"]))
+
     def load_sample_data(self):
         with self.connect() as conn:
             for a in seed_data.AREAS:
+                photo, credit = seed_data.AREA_PHOTOS.get(a["id"], ("", ""))
                 conn.execute(
-                    "INSERT INTO areas (id, name, floor, kind, hint, x, y, w, h, hours) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO areas (id, name, floor, kind, hint, x, y, w, h, hours, photo, photo_credit) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (a["id"], a["name"], a["floor"], a["kind"], a["hint"], a["x"], a["y"],
-                     a["w"], a["h"], json.dumps(a["hours"]) if a["hours"] else None))
+                     a["w"], a["h"], json.dumps(a["hours"]) if a["hours"] else None, photo, credit))
             for a, b, distance, stairs, a_to_b, b_to_a in seed_data.PATHS:
                 conn.execute("INSERT INTO paths (from_area, to_area, distance, stairs, instruction) "
                              "VALUES (?, ?, ?, ?, ?)", (a, b, distance, int(stairs), a_to_b))
@@ -120,12 +140,13 @@ class Database:
         os.makedirs(self.media_dir, exist_ok=True)
         colours = seed_data._PLACEHOLDER_COLOURS
         for number, item in enumerate(seed_data.ITEMS, start=1):
-            target = os.path.join(self.media_dir, "item-%d.svg" % number)
-            if not os.path.exists(target):
-                svg = seed_data.placeholder_svg(item["title"], item["creator"],
-                                                colours[(number - 1) % len(colours)])
-                with open(target, "w", encoding="utf-8") as f:
-                    f.write(svg)
+            for _, file, _, _ in item["media"]:
+                target = os.path.join(self.media_dir, file)
+                if file.endswith(".svg") and not os.path.exists(target):
+                    svg = seed_data.placeholder_svg(item["title"], item["creator"],
+                                                    colours[(number - 1) % len(colours)])
+                    with open(target, "w", encoding="utf-8") as f:
+                        f.write(svg)
 
     def get_areas(self):
         with self.connect() as conn:

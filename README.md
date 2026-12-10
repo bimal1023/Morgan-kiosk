@@ -32,7 +32,7 @@ Morgan-Kiosk/
 │   ├── staff.html          staff content manager
 │   ├── css/                kiosk.css, staff.css
 │   ├── js/                 kiosk.js, staff.js
-│   └── media/              exhibit pictures, audio, video
+│   └── media/              object and room photos (credits in CREDITS.md), audio, video
 └── docs/                   algorithms, pseudocode, testing, debugging log
 ```
 
@@ -60,15 +60,20 @@ Other options:
 | `python3 backend/run.py --reset` | Delete the database and reload the sample data |
 | `python3 backend/run.py --port 8080` | Use a different port |
 | `python3 backend/run.py --host 0.0.0.0` | Let phones, tablets and other computers on the same Wi-Fi connect (open `http://<this computer's IP>:8000`) |
-| `python3 -m unittest discover -s backend/tests -t backend -v` | Run all 59 tests |
+| `python3 -m unittest discover -s backend/tests -t backend -v` | Run all 63 tests |
 
 You can also use **Run and Debug** (left sidebar) → *Run kiosk server* / *Run all tests*.
 
 ## Screens and devices
 
-- **Kiosk:** search with live suggestions and highlighted matches, item pages, landmark directions
-  (all steps or one step at a time), a floor plan with a key, and an "Are you still there?" countdown
-  before it resets for the next visitor.
+- **Kiosk:** search with live suggestions and highlighted matches, photo cards for popular objects,
+  item pages with photos, and an "Are you still there?" countdown before it resets for the next visitor.
+- **Directions:** the steps and a floor-plan map side by side. The map shows walls, doorways, the
+  elevator, stairs, the route with arrows, numbered steps, "You are here", and a pin at the
+  destination. Touch a step to highlight it on the map (it switches floor when needed). Steps show a
+  photo of the place they lead to, and the last step shows the object to look for. On portrait
+  screens and phones the map sits above the steps.
+- **Floor plan:** the same map for exploring; touch a room to see its photo and the objects in it.
 - **Staff screen:** log in, then add, edit, move, or remove items and their media.
 - **Any screen size:** both screens adapt to phones, tablets, the kiosk display, and large screens.
   On phones the on-screen keyboard is hidden (the phone's own keyboard is used), the floor plan
@@ -112,10 +117,21 @@ You can also use **Run and Debug** (left sidebar) → *Run kiosk server* / *Run 
 | DR-F4 media only with permission | `permission` flag on media |
 | DR-F5 closed areas | `hours.py`, hatched on floor plan |
 
+## Pictures
+
+The sample photos come from Wikimedia Commons and are public domain or Creative Commons
+(CC0, CC BY, CC BY-SA). `frontend/media/CREDITS.md` lists the author, licence, and source of each
+one, and the kiosk shows each photo's credit on screen. Room photos are set in `AREA_PHOTOS` in
+`backend/museum/seed_data.py`.
+
+A database made by an older version is upgraded on start: it gets the room photos, and the old
+placeholder pictures are replaced by the photos. `--reset` also reloads the latest sample text and layout.
+
 ## Adding real pictures, audio, and video
 
 1. Copy the file (JPG/PNG/SVG, MP3, or MP4) into `frontend/media/`.
-2. Staff screen → **Edit** the item → *Pictures, audio, and video* → enter the file name.
+2. Staff screen → **Edit** the item → *Pictures, audio, and video* → enter the file name, and put
+   the photo credit in the caption.
 3. Tick **Permission** only if the museum has copyright or lender permission.
 
 ## Known limits (ideas for the next prototype)
@@ -123,6 +139,7 @@ You can also use **Run and Debug** (left sidebar) → *Run kiosk server* / *Run 
 These fit our Evolutionary Prototyping model — each version improves on the last.
 
 - The floor plan and object data are **sample data** and must be checked with Visitor Services and curators.
+  The map is a simplified layout, not the Morgan's real architectural plan.
 - Object descriptions and directions are in English only; the Spanish option translates the buttons and headings.
 - Staff add media by file name; a file-upload button would be easier.
 - Changes are not yet reviewed/approved by a second person before going live.

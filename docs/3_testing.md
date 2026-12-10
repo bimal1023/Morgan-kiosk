@@ -2,7 +2,7 @@
 
 We tested in two ways:
 
-1. **Automated tests**: 59 tests written with Python's built-in `unittest`.
+1. **Automated tests**: 63 tests written with Python's built-in `unittest`.
    They run in about 1.5 seconds.
 2. **Manual tests**: a person uses the kiosk and staff screens in a web browser
    and follows the checklist below.
@@ -23,7 +23,7 @@ server on a free port with a temporary database, so they never change `data/muse
 
 ## Automated test results
 
-Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, macOS).
+Last run: **63 tests, 63 passed, 0 failed** (10 December 2026, Python 3.9.6, macOS).
 
 ### Search — `backend/tests/test_search.py` (Bimal)
 
@@ -64,6 +64,7 @@ Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, mac
 | T-D15 | No route | goal not connected | NoRouteError | Pass |
 | T-D16 | Closed area is not walked through | X closed | route goes round X | Pass |
 | T-D17 | No step-free route message | only stairs between floors | "step-free" message | Pass |
+| T-D18 | Each step knows its part of the route (for the map) | Upper Floor Lobby → Restrooms, step-free | one leg per step; the two elevator rides share one leg | Pass |
 | T-H1 | Thanksgiving date | 2026, 2027 | 26 Nov 2026, 25 Nov 2027 | Pass |
 | T-H2 | Museum closed days | Monday, Thanksgiving, Christmas | closed | Pass |
 | T-H3 | Christmas Eve early close | 24 Dec 2026 | 10:30–16:00 | Pass |
@@ -93,11 +94,14 @@ Last run: **59 tests, 59 passed, 0 failed** (25 November 2026, Python 3.9.6, mac
 | T-W14 | Staff input checked | empty title / bad location / duplicate accession number → 400 | Pass |
 | T-W15 | Media rules (SR-F4) | .wav refused, "../x.png" refused, missing file refused | Pass |
 | T-W16 | Logout | session no longer works | Pass |
+| T-W17 | Room photos and doorways for the map | East Room has its photo and credit; East Room–Rotunda link listed; photo file is served | Pass |
+| T-W18 | Directions include the object's photo | Gutenberg Bible → its photo and credit | Pass |
 | T-B1 | Sample data loaded (SR-F2, DR-F1) | all items, paths, catalogue fields present | Pass |
 | T-B2 | Opening-hours days stored correctly | Garden hours read back with number keys | Pass |
 | T-B3 | Starting twice does not duplicate data | same number of items | Pass |
 | T-B4 | Deleting an item deletes its media | no media left | Pass |
 | T-B5 | Password not stored as plain text | password not found in database row | Pass |
+| T-B6 | Database from an older version is upgraded | photo columns added, placeholder pictures swapped for photos | Pass |
 
 ---
 

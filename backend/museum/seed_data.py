@@ -7,7 +7,7 @@ FLOOR_NAMES = {0: "Lower Level", 1: "Ground Floor", 2: "Upper Floor"}
 # x, y, w, h: rectangle on a 640x360 floor plan. hours: None = museum hours.
 AREAS = [
     {"id": "ENTRANCE", "name": "Madison Avenue Entrance", "floor": 1, "kind": "landmark",
-     "hint": "the main glass doors on Madison Avenue", "x": 20, "y": 140, "w": 100, "h": 80, "hours": None},
+     "hint": "the main glass doors on Madison Avenue", "x": 20, "y": 120, "w": 100, "h": 120, "hours": None},
     {"id": "GILBERT_COURT", "name": "Gilbert Court", "floor": 1, "kind": "landmark",
      "hint": "the tall glass hall with trees and café tables", "x": 140, "y": 100, "w": 170, "h": 160, "hours": None},
     {"id": "SHOP", "name": "The Morgan Shop", "floor": 1, "kind": "service",
@@ -113,13 +113,27 @@ PATHS = [
      "Leave the Restrooms and return to the Lower Level Lobby."),
 ]
 
+# Room photos from Wikimedia Commons (full credits in frontend/media/CREDITS.md).
+AREA_PHOTOS = {
+    "ENTRANCE": ("room-entrance.jpg", "Photo: Beyond My Ken, CC BY-SA 4.0, via Wikimedia Commons"),
+    "GILBERT_COURT": ("room-gilbert-court.jpg", "Photo: Cc2723, CC BY-SA 4.0, via Wikimedia Commons"),
+    "ELEVATOR_G": ("room-elevators.jpg", "Photo: Purpleturtle52-KH, CC BY-SA 4.0, via Wikimedia Commons"),
+    "ELEVATOR_U": ("room-elevators.jpg", "Photo: Purpleturtle52-KH, CC BY-SA 4.0, via Wikimedia Commons"),
+    "ELEVATOR_L": ("room-elevators.jpg", "Photo: Purpleturtle52-KH, CC BY-SA 4.0, via Wikimedia Commons"),
+    "ROTUNDA": ("room-rotunda.jpg", "Photo: Epicgenius, CC BY-SA 4.0, via Wikimedia Commons"),
+    "EAST_ROOM": ("room-east.jpg", "Photo: JLukz, CC0, via Wikimedia Commons"),
+    "WEST_ROOM": ("room-west.jpg", "Photo: Mike Peel (www.mikepeel.net), CC BY-SA 4.0, via Wikimedia Commons"),
+    "NORTH_ROOM": ("room-north.jpg", "Photo: Epicgenius, CC BY-SA 4.0, via Wikimedia Commons"),
+}
+
 KIOSKS = [
     {"id": "KIOSK_1", "name": "Kiosk 1 - Madison Avenue Entrance", "area_id": "ENTRANCE"},
     {"id": "KIOSK_2", "name": "Kiosk 2 - Gilbert Court", "area_id": "GILBERT_COURT"},
     {"id": "KIOSK_3", "name": "Kiosk 3 - Upper Floor Lobby", "area_id": "UPPER_LOBBY"},
 ]
 
-# media: (kind, file, caption, permission). Media without permission is hidden from visitors.
+# media: (kind, file, caption, permission). The caption is the photo credit.
+# Media without permission is hidden from visitors.
 ITEMS = [
     {"accession_number": "SAMPLE-0001", "title": "Gutenberg Bible", "creator": "Johann Gutenberg (printer)",
      "date_made": "about 1455", "materials": "Ink on paper",
@@ -128,42 +142,42 @@ ITEMS = [
      "description": "One of the first books printed in Europe with movable metal type. "
                     "Mr. Morgan collected early printed books, and this Bible is one of the "
                     "best known in the library.",
-     "media": [("image", "item-1.svg", "Gutenberg Bible (sample image)", True)]},
+     "media": [("image", "item-gutenberg-bible.jpg", "Photo: Rob Shenk, CC BY-SA 2.0, via Wikimedia Commons", True)]},
     {"accession_number": "SAMPLE-0002", "title": "A Christmas Carol (manuscript)", "creator": "Charles Dickens",
      "date_made": "1843", "materials": "Ink on paper",
      "exhibition": "A Christmas Carol: Holiday Display", "area_id": "MS_GALLERY",
      "spot": "in the tall case facing the door", "on_display": True, "status_note": "",
      "description": "Dickens's own handwritten draft of his famous holiday story, full of his "
                     "crossings-out and changes. It is shown each year during the holiday season.",
-     "media": [("image", "item-2.svg", "A Christmas Carol (sample image)", True)]},
+     "media": [("image", "item-christmas-carol.jpg", "Public domain, via Wikimedia Commons", True)]},
     {"accession_number": "SAMPLE-0003", "title": "Portrait of J. Pierpont Morgan", "creator": "Frank Holl",
      "date_made": "1888", "materials": "Oil on canvas",
      "exhibition": "Treasures of the Original Library", "area_id": "WEST_ROOM",
      "spot": "above the fireplace", "on_display": True, "status_note": "",
      "description": "A painted portrait of the banker and collector who founded the library. "
                     "His study, the West Room, is kept much as he used it.",
-     "media": [("image", "item-3.svg", "Portrait of J. Pierpont Morgan (sample image)", True)]},
+     "media": [("image", "item-holl-portrait.jpg", "Public domain, via Wikimedia Commons", True)]},
     {"accession_number": "SAMPLE-0004", "title": "Stavelot Triptych", "creator": "Unknown Mosan artist",
      "date_made": "about 1156", "materials": "Gold, silver, enamel, and gems",
      "exhibition": "Treasures of the Original Library", "area_id": "NORTH_ROOM",
      "spot": "in the small case on the right", "on_display": True, "status_note": "",
      "description": "A small medieval altarpiece with folding wings, covered in gold and enamel. "
                     "It was made to hold precious relics.",
-     "media": [("image", "item-4.svg", "Stavelot Triptych (sample image)", True)]},
+     "media": [("image", "item-stavelot-triptych.jpg", "Photo: Stbalbach, public domain, via Wikimedia Commons", True)]},
     {"accession_number": "SAMPLE-0005", "title": "Lindau Gospels", "creator": "Unknown artists",
      "date_made": "about 880 (cover)", "materials": "Gold and jewels on a parchment book",
      "exhibition": "Treasures of the Original Library", "area_id": "EAST_ROOM",
      "spot": "in the case near the fireplace", "on_display": True, "status_note": "",
      "description": "A medieval book of the Gospels with a jeweled gold cover. "
                     "It was one of Mr. Morgan's most important early purchases.",
-     "media": [("image", "item-5.svg", "Lindau Gospels (sample image)", True)]},
+     "media": [("image", "item-lindau-gospels.jpg", "Photo: Daderot, public domain, via Wikimedia Commons", True)]},
     {"accession_number": "SAMPLE-0006", "title": "Haffner Symphony (music manuscript)",
      "creator": "Wolfgang Amadeus Mozart", "date_made": "1782", "materials": "Ink on paper",
      "exhibition": "Music Manuscripts", "area_id": "THAW",
      "spot": "in the long case along the back wall", "on_display": True, "status_note": "",
      "description": "Mozart's own handwritten score for one of his symphonies. "
                     "You can see how quickly and neatly he wrote out the music.",
-     "media": [("image", "item-6.svg", "Haffner Symphony (sample image)", True)]},
+     "media": [("image", "item-haffner-symphony.jpg", "Public domain, via Wikimedia Commons", True)]},
     {"accession_number": "SAMPLE-0007", "title": "Journal", "creator": "Henry David Thoreau",
      "date_made": "1837-1861", "materials": "Ink on paper",
      "exhibition": "Writers at Work", "area_id": "ENGELHARD",
@@ -177,21 +191,21 @@ ITEMS = [
      "spot": "on the centre wall", "on_display": True, "status_note": "",
      "description": "A landscape print showing three trees on a hill under a stormy sky. "
                     "Rembrandt made it by drawing into a metal plate.",
-     "media": [("image", "item-8.svg", "The Three Trees (sample image)", True)]},
-    {"accession_number": "SAMPLE-0009", "title": "Cylinder Seal with a Hunting Scene",
-     "creator": "Unknown Mesopotamian artist", "date_made": "about 1000 BC", "materials": "Stone",
+     "media": [("image", "item-three-trees.jpg", "Public domain, via Wikimedia Commons", True)]},
+    {"accession_number": "SAMPLE-0009", "title": "Cylinder Seal: Hero Pursuing Two Ostriches",
+     "creator": "Unknown Assyrian artist", "date_made": "about 1200-1000 BC", "materials": "Marble",
      "exhibition": "Ancient Seals and Tablets", "area_id": "THAW",
      "spot": "in the small case by the entrance", "on_display": True, "status_note": "",
-     "description": "A small carved stone that was rolled across wet clay to print a picture. "
-                    "People used seals like this to sign documents.",
-     "media": [("image", "item-9.svg", "Cylinder seal (sample image)", True)]},
+     "description": "A small carved stone that was rolled across wet clay to print a picture, "
+                    "here a hero chasing two ostriches. People used seals like this to sign documents.",
+     "media": [("image", "item-cylinder-seal.jpg", "Photo: Daderot, public domain, via Wikimedia Commons", True)]},
     {"accession_number": "SAMPLE-0010", "title": "Book of Hours", "creator": "Unknown French artist",
      "date_made": "about 1500", "materials": "Ink and paint on parchment",
      "exhibition": "Drawings and Prints Through the Ages", "area_id": "ENGELHARD",
      "spot": "", "on_display": False,
      "status_note": "It is on loan to another museum until next spring.",
      "description": "A small prayer book with painted pictures for each part of the day.",
-     "media": [("image", "item-10.svg", "Book of Hours (sample image)", True)]},
+     "media": [("image", "item-book-of-hours.jpg", "Public domain, via Wikimedia Commons", True)]},
 ]
 
 # Demo account only. Change before real use.

@@ -60,6 +60,12 @@ class RouteTests(unittest.TestCase):
         rides = [s for s in result["steps"] if s.startswith("Take the glass elevator")]
         self.assertEqual(rides, ["Take the glass elevator down to the Lower Level."])
 
+    def test_legs_point_each_step_at_its_part_of_the_route(self):  # T-D18
+        result = plan("UPPER_LOBBY", "RESTROOMS", accessible=True)
+        self.assertEqual(len(result["legs"]), len(result["steps"]))
+        self.assertEqual(result["legs"], [[0, 1], [1, 3], [3, 4], [4, 5], [5, 5]])
+        self.assertEqual(result["area_ids"][3], "ELEVATOR_L")
+
     def test_already_there(self):  # T-D5
         result = plan("GILBERT_COURT", "GILBERT_COURT")
         self.assertTrue(result["ok"])
