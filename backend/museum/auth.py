@@ -10,10 +10,29 @@ SESSION_SECONDS = 60 * 60
 HASH_ROUNDS = 100_000
 
 
+def _pbkdf2_sha256(password, salt, rounds):
+    # Same result as hashlib.pbkdf2_hmac, for Pythons built without it (the browser demo).
+    mac = hmac.new(password, digestmod=hashlib.sha256)
+
+    def prf(data):
+        m = mac.copy()
+        m.update(data)
+        return m.digest()
+
+    u = prf(salt + b"\x00\x00\x00\x01")
+    total = int.from_bytes(u, "big")
+    for _ in range(rounds - 1):
+        u = prf(u)
+        total ^= int.from_bytes(u, "big")
+    return total.to_bytes(32, "big")
+
+
 def hash_password(password, salt=None):
     if salt is None:
         salt = secrets.token_hex(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt), HASH_ROUNDS)
+    pbkdf2 = getattr(hashlib, "pbkdf2_hmac", None)
+    args = (password.encode("utf-8"), bytes.fromhex(salt), HASH_ROUNDS)
+    digest = pbkdf2("sha256", *args) if pbkdf2 else _pbkdf2_sha256(*args)
     return salt, digest.hex()
 
 

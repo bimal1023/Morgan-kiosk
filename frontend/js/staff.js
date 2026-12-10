@@ -201,7 +201,7 @@ async function removeMedia(media) {
 }
 
 const kiosk = new URLSearchParams(window.location.search).get("kiosk");
-if (kiosk) document.getElementById("kiosk-link").href = "/?kiosk=" + encodeURIComponent(kiosk);
+if (kiosk) document.getElementById("kiosk-link").href = "./?kiosk=" + encodeURIComponent(kiosk);
 
 // Already logged in, or the server was started with --demo-login: skip the login form.
 async function init() {

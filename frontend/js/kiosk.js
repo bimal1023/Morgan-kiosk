@@ -1033,7 +1033,8 @@ async function init() {
       const area = areas.areas.find((a) => a.id === kiosk.area_id);
       state.kiosk = { ...kiosk, area_name: area ? area.name : "" };
     }
-    document.getElementById("staff-link").href = "/staff?kiosk=" + encodeURIComponent(state.kioskId);
+    const staffLink = document.getElementById("staff-link");
+    staffLink.href = staffLink.getAttribute("href") + "?kiosk=" + encodeURIComponent(state.kioskId);
   } catch (err) {
     console.error(err);
   }

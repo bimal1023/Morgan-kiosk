@@ -166,7 +166,7 @@ class MuseumApp:
     def api_item(self, req):
         item = self._get_item_or_404(req.params["item_id"])
         data = self.public_item(item)
-        data["media"] = [{"kind": m["kind"], "url": "/static/media/" + m["file"], "caption": m["caption"]}
+        data["media"] = [{"kind": m["kind"], "url": media_url(m["file"]), "caption": m["caption"]}
                          for m in self.db.get_media(item["id"], only_permitted=True)]
         return 200, data
 
@@ -347,9 +347,16 @@ def make_handler(app, quiet=False):
             self.wfile.write(data)
 
         def serve_static(self, path):
+            if path == "/staff/":
+                # The pages use relative links, which only resolve from /staff.
+                self.send_response(301)
+                self.send_header("Location", "/staff")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if path in ("/", "/kiosk"):
                 path = "/static/kiosk.html"
-            elif path in ("/staff", "/staff/"):
+            elif path == "/staff":
                 path = "/static/staff.html"
             if not path.startswith("/static/"):
                 return self.send_json(404, {"error": "Not found."})

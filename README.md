@@ -33,6 +33,7 @@ Morgan-Kiosk/
 │   ├── css/                kiosk.css, staff.css
 │   ├── js/                 kiosk.js, staff.js
 │   └── media/              object and room photos (credits in CREDITS.md), audio, video
+├── pages/                  builds the online (GitHub Pages) version into site/
 └── docs/                   algorithms, pseudocode, testing, debugging log
 ```
 
@@ -65,6 +66,27 @@ Other options:
 
 You can also use **Run and Debug** (left sidebar) → *Run kiosk server*, *Run kiosk server (staff logged in)*,
 or *Run all tests*.
+
+## Try it online (GitHub Pages)
+
+Anyone can try the kiosk at <https://bimal1023.github.io/Morgan-kiosk/?kiosk=KIOSK_1>.
+The **Staff** tab opens the staff screen already logged in.
+
+GitHub Pages cannot run Python, so the online version runs the same `backend/museum` code
+inside the browser with [Pyodide](https://pyodide.org) (Python compiled to WebAssembly).
+`pages/browser-backend.js` answers the page's `/api/...` calls instead of a server.
+Each visitor gets their own copy of the database, saved in their browser, so one person's
+changes do not show up for anyone else. The first visit takes a few seconds while Python loads.
+
+Every push to `main` rebuilds the site (`.github/workflows/pages.yml`). One-time setup:
+on GitHub, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+
+To preview the online version on your own computer:
+```
+python3 pages/build.py
+python3 -m http.server 8001 --directory site
+```
+then open <http://127.0.0.1:8001/?kiosk=KIOSK_1>.
 
 ## Screens and devices
 
